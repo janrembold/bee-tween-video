@@ -1,0 +1,14 @@
+node_modules
+.next
+dist
+out
+*.tsbuildinfo
+.env*
+/data
+/analysis/.venv
+/analysis/__pycache__
+**/__pycache__
+.remotion-bundle
+test-results
+playwright-report
+coverage

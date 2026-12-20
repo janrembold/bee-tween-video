@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+  - packages/*
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
+  - "@remotion/compositor-linux-x64-gnu"
+  - "@remotion/compositor-darwin-arm64"
