@@ -3,7 +3,7 @@ import path from 'node:path';
 
 /** Root folder for all projects, presets, jobs and caches. Override with BEE_DATA_DIR. */
 export function dataDir(): string {
-  return path.resolve(process.env.BEE_DATA_DIR ?? path.join(os.homedir(), 'BeeTween'));
+  return path.resolve(/*turbopackIgnore: true*/ process.env.BEE_DATA_DIR ?? path.join(os.homedir(), 'BeeTween'));
 }
 
 export const projectsDir = () => path.join(dataDir(), 'projects');

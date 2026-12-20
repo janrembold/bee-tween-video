@@ -117,7 +117,7 @@ export function transcriptToLines(words: TranscriptWord[]): LyricLine[] {
 }
 
 export async function runTranscribe(ctx: JobContext): Promise<Record<string, unknown>> {
-  const params = { mode: 'align', ...(ctx.job.params as Partial<TranscribeParams>) } as TranscribeParams;
+  const params = { mode: ctx.job.type === 'transcribe' ? 'transcribe' : 'align', ...(ctx.job.params as Partial<TranscribeParams>) } as TranscribeParams;
   const slug = ctx.job.projectSlug!;
   const settings = await readSettings();
   const { project } = await loadProject(slug);

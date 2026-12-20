@@ -4,7 +4,7 @@ import { makeCancelSignal, renderMedia, renderStill, selectComposition } from '@
 import type { ExportProfile } from '@bee/core';
 import { EXPORT_PRESETS, exportFileName, frameToMs, hasBlockingIssues, msToFrame, runPreflight, uniqueName } from '@bee/core';
 import { buildVideoProps, ffmpegPath, freeBytes, loadProject, projectDir, projectFiles, projectFonts, readSettings, run } from '@bee/server';
-import { BUNDLED_FAMILIES } from '@bee/compositions';
+import { BUNDLED_FAMILIES } from '@bee/compositions/fonts-list';
 import type { JobContext } from '../context';
 import { startFileServer } from '../file-server';
 import { browserExecutable, defaultConcurrency, getServeUrl, hardwareFor } from '../remotion';

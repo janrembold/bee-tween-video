@@ -73,7 +73,7 @@ export async function createProject(input: { title: string; artist?: string; tem
   const template = input.template ?? settings.lastTemplate;
   if (template) project.template = TemplateConfigSchema.parse(template);
   const dir = projectDir(slug);
-  for (const sub of PROJECT_SUBDIRS) await fs.mkdir(path.join(dir, sub), { recursive: true });
+  for (const sub of PROJECT_SUBDIRS) await fs.mkdir(path.join(/*turbopackIgnore: true*/ dir, sub), { recursive: true });
   await writeJsonAtomic(projectFile(slug), project);
   return project;
 }
@@ -165,7 +165,7 @@ export async function duplicateProject(slug: string, title?: string): Promise<Ly
       return !(rel.startsWith('cache') || rel.startsWith('exports') || rel.startsWith('.history'));
     },
   });
-  for (const sub of PROJECT_SUBDIRS) await fs.mkdir(path.join(dst, sub), { recursive: true });
+  for (const sub of PROJECT_SUBDIRS) await fs.mkdir(path.join(/*turbopackIgnore: true*/ dst, sub), { recursive: true });
   const copy: LyricProject = { ...project, id: createId('p'), slug: newSlug, title: newTitle, createdAt: new Date().toISOString() };
   return saveProject(newSlug, copy, { snapshot: true });
 }

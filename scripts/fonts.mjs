@@ -2,7 +2,7 @@
 // Copies the bundled OFL fonts (latin + latin-ext + cyrillic + greek subsets, weights 300–700) from
 // Fontsource packages into packages/compositions/public/fonts and writes a manifest.
 // Runs offline once the packages are installed; nothing is fetched at render time.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -51,3 +51,11 @@ for (const id of IDS) {
 }
 writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
 console.log(`manifest -> ${manifestPath}`);
+
+// The studio's player loads fonts with staticFile() as well, which resolves to /fonts/... on the
+// Next.js server, so the same files are mirrored into apps/web/public/fonts.
+const webFonts = join(root, 'apps/web/public/fonts');
+rmSync(webFonts, { recursive: true, force: true });
+mkdirSync(join(root, 'apps/web/public'), { recursive: true });
+cpSync(outDir, webFonts, { recursive: true });
+console.log(`fonts -> ${webFonts}`);

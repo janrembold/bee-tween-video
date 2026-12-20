@@ -1,13 +1,13 @@
 import { loadFont } from '@remotion/fonts';
 import { useEffect, useState } from 'react';
 import { continueRender, delayRender, staticFile } from 'remotion';
-import manifest from './font-manifest.json';
+import { BUNDLED_FONT_LIST } from './fonts-list';
 
 export type FontFace = { weight: number; style: string; subset: string; file: string; unicodeRange: string };
 export type FontEntry = { id: string; family: string; category: string; license: string; weights: number[]; styles: string[]; faces: FontFace[] };
 
-export const BUNDLED_FONTS: FontEntry[] = manifest as FontEntry[];
-export const BUNDLED_FAMILIES: string[] = BUNDLED_FONTS.map((f) => f.family);
+export const BUNDLED_FONTS: FontEntry[] = BUNDLED_FONT_LIST;
+export { BUNDLED_FAMILIES } from './fonts-list';
 
 export type FontRequest = { family: string; weight: number; style: 'normal' | 'italic' };
 

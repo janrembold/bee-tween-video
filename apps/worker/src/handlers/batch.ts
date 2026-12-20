@@ -18,7 +18,7 @@ import {
   writeFileAtomic,
   type Job,
 } from '@bee/server';
-import { BUNDLED_FAMILIES } from '@bee/compositions';
+import { BUNDLED_FAMILIES } from '@bee/compositions/fonts-list';
 import type { JobContext } from '../context';
 import { runAnalyzeAudio } from './analyze';
 import { runRender } from './render';
