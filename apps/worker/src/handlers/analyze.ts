@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { detectActivity, loadProject, projectDir, saveProject, writeJsonAtomic, writeWaveform } from '@bee/server';
+import { detectActivity, loadProject, measureLoudness, projectDir, saveProject, writeJsonAtomic, writeWaveform } from '@bee/server';
 import type { JobContext } from '../context';
 import { runPythonAnalysis, pythonAvailable } from '../python';
 
@@ -15,6 +15,12 @@ export async function runAnalyzeAudio(ctx: JobContext): Promise<Record<string, u
   const activity = detectActivity(wf.loudness);
   await writeJsonAtomic(path.join(dir, 'analysis', 'activity.json'), { source: 'mix', regions: activity });
   ctx.log(`Waveform: ${wf.peaks.length / 2} Peaks, ${activity.length} aktive Bereiche`);
+  ctx.progress(0.3, 'Lautheit (EBU R128)');
+  const loudness = await measureLoudness(audio, ctx.signal).catch((e: Error) => {
+    ctx.log(`Lautheitsmessung übersprungen: ${e.message}`);
+    return null;
+  });
+  if (loudness) ctx.log(`Lautheit: ${loudness.integratedLufs} LUFS, True Peak ${loudness.truePeakDbtp ?? '?'} dBTP`);
   let bpm: number | undefined;
   if (await pythonAvailable()) {
     ctx.progress(0.5, 'Tempo und Beats');
@@ -26,8 +32,8 @@ export async function runAnalyzeAudio(ctx: JobContext): Promise<Record<string, u
     }
   } else ctx.log('Python-Analyse nicht installiert: BPM/Beats übersprungen');
   const fresh = (await loadProject(slug)).project;
-  fresh.analysis = { ...fresh.analysis, waveform: 'analysis/waveform.json', ...(bpm ? { bpm, beatsPath: 'analysis/beats.json' } : {}) };
+  fresh.analysis = { ...fresh.analysis, waveform: 'analysis/waveform.json', ...(loudness ? { loudness } : {}), ...(bpm ? { bpm, beatsPath: 'analysis/beats.json' } : {}) };
   await saveProject(slug, fresh);
   ctx.progress(1, 'Fertig');
-  return { peaks: wf.peaks.length / 2, regions: activity.length, ...(bpm ? { bpm } : {}) };
+  return { peaks: wf.peaks.length / 2, regions: activity.length, ...(loudness ? { loudness } : {}), ...(bpm ? { bpm } : {}) };
 }

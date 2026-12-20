@@ -1,6 +1,6 @@
 'use client';
 import type { BackgroundAsset } from '@bee/core';
-import { createId, formatClock } from '@bee/core';
+import { createId, formatClock, youtubeLoudness } from '@bee/core';
 import { ArrowUp, Film, Image as ImageIcon, Music2, Palette, Plus, Trash2, Type, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -130,6 +130,24 @@ function BackgroundItem({ bg, index }: { bg: BackgroundAsset; index: number }) {
   );
 }
 
+function LoudnessInfo({ integratedLufs, truePeakDbtp, rangeLu }: { integratedLufs: number; truePeakDbtp?: number; rangeLu?: number }) {
+  const { reductionDb } = youtubeLoudness(integratedLufs);
+  return (
+    <div className="mt-1.5 rounded border border-line p-2">
+      <div className="flex items-baseline gap-2">
+        <span className="tabular text-[13px] font-medium text-fg">{integratedLufs.toFixed(1)} LUFS</span>
+        {truePeakDbtp !== undefined && <span className={cn('tabular text-[11px]', truePeakDbtp > -1 ? 'text-warn' : 'text-muted')}>Peak {truePeakDbtp.toFixed(1)} dBTP</span>}
+        {rangeLu !== undefined && <span className="tabular text-[11px] text-muted">LRA {rangeLu.toFixed(1)} LU</span>}
+      </div>
+      <p className={cn('mt-0.5 text-[10.5px]', reductionDb >= 1 ? 'text-warn' : 'text-subtle')}>
+        {reductionDb >= 1
+          ? `YouTube spielt den Song etwa ${reductionDb.toFixed(1)} dB leiser ab (Referenz −14 LUFS). Nur Messung, das Audio bleibt unverändert.`
+          : 'Liegt nicht über der YouTube-Referenz von −14 LUFS. Nur Messung, das Audio bleibt unverändert.'}
+      </p>
+    </div>
+  );
+}
+
 export function MediaPanel() {
   const project = useEditor((s) => s.project)!;
   const mutate = useEditor((s) => s.mutate);
@@ -226,6 +244,7 @@ export function MediaPanel() {
               </span>
             </div>
             {project.analysis?.bpm && <Badge tone="info">{Math.round(project.analysis.bpm)} BPM</Badge>}
+            {project.analysis?.loudness && <LoudnessInfo {...project.analysis.loudness} />}
             <p className="pt-1 text-[10.5px] text-subtle">Das Original wird nie verändert. Das Video bekommt genau diese Audiospur.</p>
           </div>
         ) : (

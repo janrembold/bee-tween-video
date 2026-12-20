@@ -274,6 +274,10 @@ export const LyricProjectSchema = z.object({
       alignment: AlignmentInfoSchema.optional(),
       bpm: z.number().optional(),
       beatsPath: z.string().optional(),
+      /** EBU R128 measurement of the original audio. Measurement only, the audio is never changed. */
+      loudness: z
+        .object({ integratedLufs: z.number(), truePeakDbtp: z.number().optional(), rangeLu: z.number().optional() })
+        .optional(),
     })
     .optional(),
   flags: z.object({ needsReview: z.boolean() }),

@@ -210,3 +210,26 @@ export async function makeAnalysisWav(source: string, target: string, signal?: A
     return target;
   }
 }
+
+export type LoudnessResult = { integratedLufs: number; truePeakDbtp?: number; rangeLu?: number };
+
+/** Parses the summary that FFmpeg's ebur128 filter prints at the end. */
+export function parseEbur128Summary(stderr: string): LoudnessResult | null {
+  const idx = stderr.lastIndexOf('Summary:');
+  const text = idx >= 0 ? stderr.slice(idx) : stderr;
+  const num = (re: RegExp) => {
+    const m = text.match(re);
+    return m ? Number(m[1]) : undefined;
+  };
+  const integratedLufs = num(/I:\s*(-?[\d.]+|-inf)\s*LUFS/);
+  if (integratedLufs === undefined || !Number.isFinite(integratedLufs)) return null;
+  const truePeakDbtp = num(/True peak:[\s\S]*?Peak:\s*(-?[\d.]+)\s*dBFS/);
+  const rangeLu = num(/LRA:\s*(-?[\d.]+)\s*LU\b/);
+  return { integratedLufs, ...(truePeakDbtp !== undefined && Number.isFinite(truePeakDbtp) ? { truePeakDbtp } : {}), ...(rangeLu !== undefined ? { rangeLu } : {}) };
+}
+
+/** Measures integrated loudness (EBU R128) and true peak. Reads the file only. */
+export async function measureLoudness(audioFile: string, signal?: AbortSignal): Promise<LoudnessResult | null> {
+  const r = await run(ffmpegPath(), ['-hide_banner', '-nostats', '-i', audioFile, '-map', '0:a:0', '-af', 'ebur128=peak=true', '-f', 'null', '-'], { ...(signal ? { signal } : {}) });
+  return parseEbur128Summary(r.stderr);
+}

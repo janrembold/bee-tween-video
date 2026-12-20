@@ -28,7 +28,8 @@ export type PreflightIssue = {
     | 'disk-space'
     | 'duration-mismatch'
     | 'intro-overlap'
-    | 'outro-overlap';
+    | 'outro-overlap'
+    | 'loudness';
   message: string;
   lineId?: string;
 };
@@ -64,6 +65,16 @@ export function runPreflight(project: LyricProject, env: PreflightEnvironment, p
   for (const bg of project.backgrounds) {
     if ((bg.kind === 'image' || bg.kind === 'video') && !env.existingFiles.has(bg.path))
       add('error', 'missing-file', `Hintergrund fehlt: ${bg.path}`);
+  }
+
+  // Loudness (information only: the original audio is never normalised)
+  const loud = project.analysis?.loudness;
+  if (loud) {
+    const r = youtubeLoudness(loud.integratedLufs);
+    if (r.reductionDb >= 1)
+      add('warning', 'loudness', `Der Song misst ${loud.integratedLufs.toFixed(1)} LUFS. YouTube spielt ihn etwa ${r.reductionDb.toFixed(1)} dB leiser ab (Referenz −14 LUFS). Das Video übernimmt das Original unverändert.`);
+    if (loud.truePeakDbtp !== undefined && loud.truePeakDbtp > -1)
+      add('warning', 'loudness', `True Peak ${loud.truePeakDbtp.toFixed(1)} dBTP: über −1 dBTP kann es bei der AAC-Kodierung zu Verzerrungen kommen.`);
   }
 
   // Fonts
@@ -154,6 +165,12 @@ export function runPreflight(project: LyricProject, env: PreflightEnvironment, p
     add('error', 'disk-space', `Zu wenig Speicherplatz: ${(env.freeBytes / 1e9).toFixed(1)} GB frei, ca. ${((needBytes * 1.5) / 1e9).toFixed(1)} GB benötigt.`);
 
   return issues;
+}
+
+/** YouTube turns tracks louder than about −14 LUFS down; quieter tracks are not turned up. */
+export const YOUTUBE_REFERENCE_LUFS = -14;
+export function youtubeLoudness(integratedLufs: number): { reductionDb: number } {
+  return { reductionDb: Math.max(0, Math.round((integratedLufs - YOUTUBE_REFERENCE_LUFS) * 10) / 10) };
 }
 
 export const hasBlockingIssues = (issues: PreflightIssue[]) => issues.some((i) => i.level === 'error');
