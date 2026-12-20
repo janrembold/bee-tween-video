@@ -1,0 +1,25 @@
+{
+  "name": "@bee/compositions",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./fonts": "./src/fonts.ts" },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "studio": "remotion studio src/entry.ts --public-dir ../../fonts-public"
+  },
+  "dependencies": {
+    "@bee/core": "workspace:*",
+    "@bee/layout": "workspace:*",
+    "@remotion/fonts": "4.0.550",
+    "@remotion/media-utils": "4.0.550",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.550"
+  },
+  "devDependencies": {
+    "@remotion/cli": "4.0.550",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.2.3"
+  }
+}

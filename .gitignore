@@ -12,3 +12,5 @@ out
 test-results
 playwright-report
 coverage
+packages/compositions/public/fonts
+apps/web/public/fonts
