@@ -1,7 +1,7 @@
 'use client';
 import type { LyricLine, LyricProject } from '@bee/core';
 import { formatClock, isTimed, setLineTimes, shiftLines } from '@bee/core';
-import { Crosshair, Magnet, Music, ZoomIn, ZoomOut } from 'lucide-react';
+import { Activity, Crosshair, Magnet, Music, ZoomIn, ZoomOut } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Tooltip } from '@/components/ui/misc';
@@ -57,6 +57,23 @@ export function Timeline({ waveform }: { waveform: WaveformData | null }) {
     };
   }, []);
 
+  // Loudness curve: 100 ms RMS values in dB, smoothed over one second.
+  const curve = useMemo(() => {
+    const raw = waveform?.loudness;
+    if (!raw?.length) return null;
+    const values = raw.map((_, i) => {
+      let sum = 0;
+      let n = 0;
+      for (let k = Math.max(0, i - 5); k < Math.min(raw.length, i + 5); k++) {
+        sum += 10 ** (raw[k]! / 10);
+        n++;
+      }
+      return 10 * Math.log10(Math.max(1e-12, sum / Math.max(1, n)));
+    });
+    const sorted = [...values].sort((a, b) => a - b);
+    return { values, lo: sorted[Math.floor(sorted.length * 0.05)]!, hi: sorted[sorted.length - 1]! };
+  }, [waveform]);
+
   // Draw the waveform for the visible range only.
   useEffect(() => {
     const c = canvasRef.current;
@@ -94,6 +111,25 @@ export function Timeline({ waveform }: { waveform: WaveformData | null }) {
       const y1 = mid - (min / 127) * (mid - 2);
       ctx.fillRect(x, y0, 1, Math.max(1, y1 - y0));
     }
+    if (pb.showLoudness && curve) {
+      // Short-term loudness (1 s window), scaled between the quiet parts and the loudest moment.
+      const y = (db: number) => h - 3 - ((db - curve.lo) / Math.max(1, curve.hi - curve.lo)) * (h - 8);
+      ctx.beginPath();
+      for (let x = 0; x <= w; x += 2) {
+        const i = Math.min(curve.values.length - 1, Math.max(0, Math.floor(((view.left + x) / pps) * 10)));
+        const yy = y(curve.values[i]!);
+        if (x === 0) ctx.moveTo(x, yy);
+        else ctx.lineTo(x, yy);
+      }
+      ctx.strokeStyle = 'rgba(242,200,121,0.95)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(242,200,121,0.10)';
+      ctx.fill();
+    }
     if (pb.snapToBeat && waveform.beats) {
       ctx.fillStyle = 'rgba(122,167,217,0.35)';
       for (const b of waveform.beats) {
@@ -101,7 +137,7 @@ export function Timeline({ waveform }: { waveform: WaveformData | null }) {
         if (x >= 0 && x <= w) ctx.fillRect(x, 0, 1, h);
       }
     }
-  }, [waveform, view, pps, project.audio, pb.snapToBeat, msToX]);
+  }, [waveform, view, pps, project.audio, pb.snapToBeat, pb.showLoudness, curve, msToX]);
 
   // Follow the playhead while playing.
   useEffect(() => {
@@ -243,6 +279,11 @@ export function Timeline({ waveform }: { waveform: WaveformData | null }) {
         <Tooltip label={waveform?.beats ? 'An Beats einrasten' : 'Beat-Erkennung braucht die Python-Analyse'}>
           <Button size="sm" variant={pb.snapToBeat ? 'active' : 'ghost'} disabled={!waveform?.beats} onClick={() => pb.set({ snapToBeat: !pb.snapToBeat })}>
             <Music /> Beats
+          </Button>
+        </Tooltip>
+        <Tooltip label="Lautheitskurve über der Waveform: laute Stellen wie der Refrain auf einen Blick">
+          <Button size="sm" variant={pb.showLoudness ? 'active' : 'ghost'} disabled={!curve} onClick={() => pb.set({ showLoudness: !pb.showLoudness })}>
+            <Activity /> Lautheit
           </Button>
         </Tooltip>
         <div className="flex-1" />

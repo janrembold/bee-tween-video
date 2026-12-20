@@ -16,6 +16,7 @@ type PlaybackState = {
   follow: boolean;
   snapToPlayhead: boolean;
   snapToBeat: boolean;
+  showLoudness: boolean;
   setPlayer: (p: PlayerRef | null, fps: number) => void;
   setCurrent: (ms: number) => void;
   setPlaying: (b: boolean) => void;
@@ -41,6 +42,7 @@ export const usePlayback = create<PlaybackState>((set, get) => ({
   follow: true,
   snapToPlayhead: true,
   snapToBeat: false,
+  showLoudness: true,
   setPlayer: (player, fps) => set({ player, fps }),
   setCurrent: (ms) => set({ currentMs: ms }),
   setPlaying: (playing) => set({ playing }),
