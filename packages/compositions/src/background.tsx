@@ -35,7 +35,7 @@ function segmentOpacity(ms: number, segs: Segment[], fade: number): number {
   return o;
 }
 
-const BackgroundMedia: React.FC<{ bg: BackgroundAsset; url?: string; fx: BackgroundEffects; durationInFrames: number }> = ({ bg, url, fx, durationInFrames }) => {
+const BackgroundMedia: React.FC<{ bg: BackgroundAsset; url?: string; fx: BackgroundEffects; durationInFrames: number; extraScale?: number }> = ({ bg, url, fx, durationInFrames, extraScale = 1 }) => {
   const frame = useCurrentFrame();
   const { width, height, fps } = useVideoConfig();
   if (bg.kind === 'color') return <AbsoluteFill style={{ backgroundColor: bg.color }} />;
@@ -48,7 +48,7 @@ const BackgroundMedia: React.FC<{ bg: BackgroundAsset; url?: string; fx: Backgro
   const progress = durationInFrames > 1 ? frame / (durationInFrames - 1) : 0;
   // Ease-in-out keeps the motion calm at both ends.
   const eased = 0.5 - Math.cos(Math.PI * progress) / 2;
-  const scale = interpolate(eased, [0, 1], [fx.zoomStart, fx.zoomEnd]);
+  const scale = interpolate(eased, [0, 1], [fx.zoomStart, fx.zoomEnd]) * extraScale;
   const travel = fx.panAmount * eased;
   const dx = fx.direction === 'left' ? -travel : fx.direction === 'right' ? travel : 0;
   const dy = fx.direction === 'up' ? -travel : fx.direction === 'down' ? travel : 0;
@@ -95,7 +95,9 @@ export const BackgroundLayer: React.FC<{
   fx: BackgroundEffects;
   /** Optional replacement background (e.g. the cover for Still Cover). */
   override?: BackgroundAsset & { url?: string };
-}> = ({ project, cues, assetUrls, fx, override }) => {
+  /** Extra zoom from music-coupled motion (1 = none). */
+  extraScale?: number;
+}> = ({ project, cues, assetUrls, fx, override, extraScale = 1 }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
   const ms = (frame / fps) * 1000;
@@ -105,7 +107,7 @@ export const BackgroundLayer: React.FC<{
   return (
     <AbsoluteFill style={{ opacity: fx.opacity, backgroundColor: '#000' }}>
       {base ? (
-        <BackgroundMedia bg={base} url={override?.url ?? assetUrls[base.id]} fx={fx} durationInFrames={durationInFrames} />
+        <BackgroundMedia bg={base} url={override?.url ?? assetUrls[base.id]} fx={fx} durationInFrames={durationInFrames} extraScale={extraScale} />
       ) : (
         <AbsoluteFill style={{ background: 'radial-gradient(ellipse at 50% 40%, #2a2119 0%, #0b0908 70%)' }} />
       )}
@@ -114,7 +116,7 @@ export const BackgroundLayer: React.FC<{
         if (o <= 0) return null;
         return (
           <AbsoluteFill key={bg.id} style={{ opacity: o }}>
-            <BackgroundMedia bg={bg} url={assetUrls[bg.id]} fx={fx} durationInFrames={durationInFrames} />
+            <BackgroundMedia bg={bg} url={assetUrls[bg.id]} fx={fx} durationInFrames={durationInFrames} extraScale={extraScale} />
           </AbsoluteFill>
         );
       })}

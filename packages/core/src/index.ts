@@ -13,3 +13,4 @@ export * from './preflight';
 export * from './titles';
 export * from './random';
 export * from './youtube';
+export * from './motion';

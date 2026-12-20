@@ -66,6 +66,7 @@ export const BASE_BACKGROUND: BackgroundEffects = {
   opacity: 1,
   crossfadeMs: 1500,
   particles: { enabled: false, amount: 0.3, seed: 7 },
+  musicalMotion: true,
 };
 
 export const DEFAULT_INTRO: TitleCard = {

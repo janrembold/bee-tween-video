@@ -43,6 +43,13 @@ test('quick create, edit lyrics, tap sync, preview render', async ({ page }) => 
   await expect(page.getByText('ohne Zeit')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/studio-synced.png' });
 
+  // Comparison view: a second player with another template, then close it again.
+  await page.getByRole('button', { name: 'Vergleich', exact: true }).click();
+  await expect(page.getByText('A · aktuelles Design')).toBeVisible();
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: 'test-results/studio-compare.png' });
+  await page.locator('button[title="Vergleich schließen"]').click();
+
   // Export dialog: preflight runs, start a quick preview of the first profile.
   await page.getByRole('button', { name: /^Export$/ }).click();
   await expect(page.getByText('Prüfung')).toBeVisible();

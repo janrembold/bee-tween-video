@@ -3,7 +3,7 @@ import type { VideoProps } from '@bee/core';
 import { EXPORT_PRESETS, durationInFrames, formatTimecode } from '@bee/core';
 import { LyricVideo } from '@bee/compositions';
 import { Player, type PlayerRef } from '@remotion/player';
-import { Maximize, Pause, Play, Repeat, ScanLine, SkipBack, SkipForward } from 'lucide-react';
+import { Columns2, Maximize, Pause, Play, Repeat, ScanLine, SkipBack, SkipForward } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/input';
@@ -12,6 +12,7 @@ import { api, cn, fileUrl } from '@/lib/utils';
 import { useEditor } from '@/stores/editor';
 import { usePlayback } from '@/stores/playback';
 import { useUi } from '@/stores/ui';
+import { ComparePlayer } from './ComparePlayer';
 
 const FPS = 30;
 
@@ -30,6 +31,7 @@ export function PreviewPane() {
   const ui = useUi();
   const pb = usePlayback();
   const playerRef = useRef<PlayerRef>(null);
+  const [compare, setCompare] = useState(false);
   const fonts = useProjectFonts(project.slug, project.backgrounds.length);
   const profile = project.exports.find((p) => p.id === ui.previewProfileId) ?? project.exports[0] ?? EXPORT_PRESETS[0]!;
   const width = Math.round((profile.width * ui.previewScale) / 2) * 2;
@@ -82,8 +84,9 @@ export function PreviewPane() {
 
   return (
     <div className="flex h-full flex-col bg-[#0a0908]">
-      <div className="relative flex min-h-0 flex-1 items-center justify-center p-4">
-        <div className="relative max-h-full max-w-full shadow-[0_20px_60px_rgba(0,0,0,0.5)]" style={{ aspectRatio: `${profile.width} / ${profile.height}`, height: profile.height >= profile.width ? '100%' : undefined, width: profile.height < profile.width ? '100%' : undefined }}>
+      <div className={cn('relative flex min-h-0 flex-1 items-center justify-center p-4', compare && 'gap-4')}>
+        {compare && <span className="absolute left-5 top-2 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-subtle">A · aktuelles Design</span>}
+        <div className={cn('relative max-h-full max-w-full shadow-[0_20px_60px_rgba(0,0,0,0.5)]', compare && 'mt-8 min-w-0 flex-1')} style={{ aspectRatio: `${profile.width} / ${profile.height}`, height: profile.height >= profile.width ? '100%' : undefined, width: profile.height < profile.width ? '100%' : undefined }}>
           <Player
             ref={playerRef}
             component={LyricVideo}
@@ -102,6 +105,7 @@ export function PreviewPane() {
             numberOfSharedAudioTags={2}
           />
         </div>
+        {compare && <ComparePlayer inputProps={inputProps} frames={frames} fps={FPS} width={width} height={height} mainRef={playerRef} onClose={() => setCompare(false)} />}
       </div>
       <div className="flex h-10 shrink-0 items-center gap-1 border-t border-line bg-panel px-2">
         <Tooltip label="1 s zurück (Shift+←)">
@@ -134,6 +138,11 @@ export function PreviewPane() {
         <Tooltip label="Loop der Auswahl (L)">
           <Button size="icon-sm" variant={pb.loopEnabled ? 'active' : 'ghost'} onClick={() => pb.toggleLoop()} disabled={!pb.loop}>
             <Repeat />
+          </Button>
+        </Tooltip>
+        <Tooltip label="Vergleich: zweite Vorlage oder Preset synchron daneben abspielen">
+          <Button size="icon-sm" aria-label="Vergleich" variant={compare ? 'active' : 'ghost'} onClick={() => setCompare(!compare)}>
+            <Columns2 />
           </Button>
         </Tooltip>
         <Tooltip label="Safe Area anzeigen">

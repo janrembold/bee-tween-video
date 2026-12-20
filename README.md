@@ -64,8 +64,19 @@ Dann `http://127.0.0.1:3210` öffnen. Studio und Worker sind getrennte Prozesse:
    - **Tap-Sync**: Song abspielen und bei jedem Zeilenanfang Enter drücken.
    - **Gesangstrennung** (optional): nur für die Analyse; hilft vor allem, Gesangsbereiche zu finden.
 4. **Feinschliff** in der Timeline: Zeilen verschieben, Anfang/Ende ziehen, Wortgrenzen ziehen, Einrasten an Playhead oder Beats, Loop über Auswahl.
-5. **Design**: Vorlage wählen, im Inspector anpassen, als Preset sichern.
+5. **Design**: Vorlage wählen, im Inspector anpassen, als Preset sichern. Mit **Vergleich** (Symbol neben dem Loop-Knopf unter der Vorschau) läuft eine zweite Vorlage oder ein Preset synchron neben dem aktuellen Design; „Übernehmen“ setzt es mit einem Klick (Rückgängig mit ⌘Z).
 6. **Export**: Profile wählen, Prüfung ansehen (Fehler blockieren, Hinweise nicht), rendern. Videos landen in `<Projekt>/exports/`.
+
+### Für YouTube
+
+- **Thumbnail**: Im Export-Dialog „YouTube-Thumbnail 1280×720“: großer Titel in der Schrift der Vorlage, Künstlername darüber, auf dem Hintergrund an einem frei wählbaren Zeitpunkt. Als JPG unter `exports/thumbnails/`.
+- **Untertitel und Kapitel**: Das YouTube-Paket im Export-Dialog zeigt Kapitel aus den Abschnitten ([Verse], [Chorus] …) nach YouTubes Regeln (erstes Kapitel bei 0:00, mindestens drei, jedes mindestens 10 s), kopiert eine fertige Beschreibung und lädt eine .srt, die genau zum Video passt (inkl. globalem Offset). Bei jedem vollständigen Render liegen `.srt` und `- YouTube.txt` zusätzlich neben dem Video.
+- **Lautheits-Check**: Die Audioanalyse misst die integrierte Lautheit (EBU R128) und den True Peak. Liegt der Song über −14 LUFS, warnt die Prüfung, um wie viel YouTube ihn leiser abspielt. Es wird nur gemessen, das Audio bleibt unverändert.
+
+### Timeline und Bewegung
+
+- **Lautheitskurve**: über der Waveform (Knopf „Lautheit“). Laute Stellen wie der Refrain sind auf einen Blick erkennbar, gut zum Setzen von Abschnitts-Hintergründen.
+- **An Musik koppeln** (Inspector → Hintergrund, bei neuen Projekten an): Ken-Burns-Weg skaliert leicht mit dem Tempo, Refrains ([Chorus], [Hook]) bekommen etwas mehr Weite (sanftes Heranfahren, hellere Vignette), Überblendungen dauern ganze Beats. Alles wird aus der Zeit berechnet, Vorschau und Render sind identisch. Ohne erkanntes Tempo wird mit 120 BPM gerechnet.
 
 ### Tastenkürzel
 

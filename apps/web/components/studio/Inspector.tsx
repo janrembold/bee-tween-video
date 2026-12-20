@@ -257,10 +257,19 @@ function TemplateOptionsSection() {
 
 function BackgroundSection() {
   const { tpl, setFx } = useTemplate();
+  const bpm = useEditor((s) => s.project!.analysis?.bpm);
   const fx = tpl.background;
   return (
     <>
       <Section title="Bewegung">
+        <Field label="An Musik koppeln" hint="Bewegung folgt dem Tempo, Refrains bekommen etwas mehr Weite, Überblendungen dauern ganze Beats">
+          <Switch checked={!!fx.musicalMotion} onCheckedChange={(v) => setFx('musicalMotion', v)} />
+        </Field>
+        {fx.musicalMotion && (
+          <p className="-mt-0.5 mb-1 text-[10.5px] text-subtle">
+            {bpm ? `${Math.round(bpm)} BPM erkannt.` : 'Kein Tempo erkannt (Python-Analyse), es wird mit 120 BPM gerechnet.'} Refrains werden über die Abschnitte [Chorus] und [Hook] erkannt.
+          </p>
+        )}
         <Field label="Einpassen">
           <NativeSelect value={fx.fit} onChange={(e) => setFx('fit', e.target.value as BackgroundEffects['fit'])}>
             <option value="cover">Füllen</option>

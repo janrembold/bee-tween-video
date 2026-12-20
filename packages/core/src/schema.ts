@@ -174,6 +174,12 @@ export const BackgroundEffectsSchema = z.object({
   opacity: unit,
   crossfadeMs: ms.max(10000),
   particles: z.object({ enabled: z.boolean(), amount: unit, seed: z.number().int() }),
+  /**
+   * Couples the motion to the music: Ken Burns travel scales gently with the tempo, choruses get a
+   * little more space (slight push-in, lighter vignette), crossfades last whole beats.
+   * Missing in older projects = off, so existing videos render unchanged.
+   */
+  musicalMotion: z.boolean().optional(),
 });
 export type BackgroundEffects = z.infer<typeof BackgroundEffectsSchema>;
 

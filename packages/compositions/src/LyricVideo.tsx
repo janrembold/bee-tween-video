@@ -1,5 +1,5 @@
 import type { BackgroundEffects, Cue, LyricProject, TemplateId, TextStyle, TitleWindow, VideoProps } from '@bee/core';
-import { buildCues, cueAt, resolveTextStyle, titleWindows } from '@bee/core';
+import { buildCues, cueAt, musicalEffects, musicalMotion, resolveTextStyle, titleWindows } from '@bee/core';
 import { safeRect } from '@bee/layout';
 import { useAudioData, visualizeAudio } from '@remotion/media-utils';
 import React, { useMemo } from 'react';
@@ -270,14 +270,15 @@ export const LyricVideo: React.FC<VideoProps> = (props) => {
   );
   const titles = useMemo(() => titleWindows(project, cues), [project, cues]);
   const templateId = project.template.templateId;
-  const fx: BackgroundEffects = project.template.background;
+  const motion = useMemo(() => musicalMotion(project, cues), [project, cues]);
+  const { fx, extraScale }: { fx: BackgroundEffects; extraScale: number } = musicalEffects(project.template.background, motion, ms);
   const coverUrl = props.assetUrls.cover;
   const override =
     templateId === 'still-cover' && coverUrl ? { id: 'cover', kind: 'image' as const, path: 'cover', url: coverUrl } : undefined;
 
   return (
     <AbsoluteFill style={{ backgroundColor: '#000' }}>
-      <BackgroundLayer project={project} cues={cues} assetUrls={props.assetUrls} fx={fx} override={override} />
+      <BackgroundLayer project={project} cues={cues} assetUrls={props.assetUrls} fx={fx} override={override} extraScale={extraScale} />
       <GradeLayer fx={fx} />
       {fx.particles.enabled && <ParticleLayer amount={fx.particles.amount} seed={fx.particles.seed} />}
       {fontsReady && props.thumbnail && <ThumbnailCard project={project} title={props.thumbnail.title} subtitle={props.thumbnail.subtitle} width={width} height={height} />}
