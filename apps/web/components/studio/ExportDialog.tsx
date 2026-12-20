@@ -155,6 +155,8 @@ export function ExportDialog() {
   const [custom, setCustom] = useState({ start: '0:00', end: formatClock(project.durationMs) });
   const [thumbAt, setThumbAt] = useState(formatClock(pb.currentMs));
   const [busy, setBusy] = useState(false);
+  const [thumbTitle, setThumbTitle] = useState('');
+  const [thumbSubtitle, setThumbSubtitle] = useState('');
   const [notice, setNotice] = useState<{ tone: 'bad' | 'info'; text: string } | null>(null);
 
   const enabled = project.exports.filter((p) => p.enabled);
@@ -216,10 +218,14 @@ export function ExportDialog() {
     }
   };
 
-  const thumbnail = async () => {
+  const thumbnail = async (youtube: boolean) => {
     const at = parseTimestamp(thumbAt);
     if (at === null) return setNotice({ tone: 'bad', text: 'Zeitpunkt ungültig.' });
-    await startJob('thumbnail', { atMs: at, profileId: enabled[0]?.id ?? project.exports[0]?.id });
+    await startJob('thumbnail', {
+      atMs: at,
+      profileId: enabled[0]?.id ?? project.exports[0]?.id,
+      ...(youtube ? { mode: 'youtube', title: thumbTitle || project.title, subtitle: thumbSubtitle || project.artist } : {}),
+    });
     setUi({ exportOpen: false, queueOpen: true });
   };
 
@@ -280,10 +286,19 @@ export function ExportDialog() {
           </div>
           <div>
             <h4 className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-subtle">Thumbnail</h4>
-            <div className="flex gap-1.5">
-              <Input value={thumbAt} onChange={(e) => setThumbAt(e.target.value)} />
-              <Button onClick={() => void thumbnail()}>
-                <ImageIcon /> PNG
+            <div className="space-y-1.5">
+              <div className="flex gap-1.5">
+                <Input value={thumbAt} onChange={(e) => setThumbAt(e.target.value)} title="Zeitpunkt des Hintergrunds" className="w-[80px]" />
+                <Button variant="ghost" onClick={() => void thumbnail(false)} title="Standbild des Videos an dieser Stelle">
+                  <ImageIcon /> Standbild
+                </Button>
+              </div>
+              <div className="flex gap-1.5">
+                <Input value={thumbTitle} onChange={(e) => setThumbTitle(e.target.value)} placeholder={project.title} />
+                <Input value={thumbSubtitle} onChange={(e) => setThumbSubtitle(e.target.value)} placeholder={project.artist} className="w-[110px]" />
+              </div>
+              <Button className="w-full" onClick={() => void thumbnail(true)}>
+                <ImageIcon /> YouTube-Thumbnail 1280×720
               </Button>
             </div>
           </div>

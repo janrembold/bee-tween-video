@@ -69,6 +69,78 @@ const TitleCard: React.FC<{ win: TitleWindow; ms: number; style: TextStyle; proj
   );
 };
 
+/**
+ * YouTube thumbnail: large title in the template's typeface, the artist name as a small spaced
+ * line, a soft gradient behind the text for legibility on small screens.
+ */
+const ThumbnailCard: React.FC<{ project: LyricProject; title: string; subtitle: string; width: number; height: number }> = ({ project, title, subtitle, width, height }) => {
+  const base = project.template.text;
+  const templateId = project.template.templateId;
+  const left = templateId === 'modern-neo-soul' || templateId === 'still-cover';
+  const scale = Math.min(width, height) / 1080;
+  const style: TextStyle = {
+    ...base,
+    fontSize: Math.max(base.fontSize * 1.9, 130),
+    minFontSize: Math.max(base.fontSize * 1.2, 90),
+    lineHeight: 1.04,
+    maxWidth: left ? 0.72 : 0.9,
+    align: left ? 'left' : 'center',
+    position: { x: left ? 0 : 0.5, y: left ? 0.62 : 0.55 },
+    letterSpacingEm: Math.min(base.letterSpacingEm, 0.01),
+  };
+  const layout = { ...project.template.layout, maxLines: 2, avoidOrphans: true, safeArea: { top: 0.1, right: 0.07, bottom: 0.12, left: 0.07 } };
+  const place = placeText(title, style, layout, width, height);
+  const accent = str(project.template.options.accentColor, base.highlightColor);
+  const textTransform = base.textTransform === 'none' ? undefined : base.textTransform;
+  return (
+    <AbsoluteFill>
+      <AbsoluteFill
+        style={{
+          background: left
+            ? 'linear-gradient(90deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.35) 55%, rgba(0,0,0,0) 85%)'
+            : 'radial-gradient(ellipse 75% 60% at 50% 55%, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.15) 70%, rgba(0,0,0,0) 100%)',
+        }}
+      />
+      <div style={{ position: 'absolute', left: place.left, top: place.top, width: place.blockWidth, textAlign: style.align }}>
+        <div
+          style={{
+            fontFamily: `"${base.fontFamily}", serif`,
+            fontSize: 36 * scale,
+            fontWeight: Math.min(base.fontWeight + 100, 700),
+            letterSpacing: '0.32em',
+            textTransform: 'uppercase',
+            color: accent,
+            marginBottom: 22 * scale,
+            paddingLeft: style.align === 'center' ? '0.32em' : 0,
+          }}
+        >
+          {subtitle}
+        </div>
+        {left && <div style={{ width: 64 * scale, height: 4 * scale, background: accent, marginBottom: 26 * scale }} />}
+        {place.layout.lines.map((line, i) => (
+          <div
+            key={i}
+            style={{
+              fontFamily: `"${base.fontFamily}", serif`,
+              fontSize: place.fontSize,
+              fontWeight: base.fontWeight,
+              fontStyle: base.fontStyle,
+              lineHeight: style.lineHeight,
+              letterSpacing: `${style.letterSpacingEm}em`,
+              color: base.color,
+              textTransform,
+              whiteSpace: 'nowrap',
+              textShadow: `0 ${4 * scale}px ${30 * scale}px rgba(0,0,0,0.55)`,
+            }}
+          >
+            {line}
+          </div>
+        ))}
+      </div>
+    </AbsoluteFill>
+  );
+};
+
 const SafeAreaOverlay: React.FC<{ project: LyricProject; width: number; height: number }> = ({ project, width, height }) => {
   const s = safeRect(width, height, project.template.layout.safeArea);
   return (
@@ -208,7 +280,8 @@ export const LyricVideo: React.FC<VideoProps> = (props) => {
       <BackgroundLayer project={project} cues={cues} assetUrls={props.assetUrls} fx={fx} override={override} />
       <GradeLayer fx={fx} />
       {fx.particles.enabled && <ParticleLayer amount={fx.particles.amount} seed={fx.particles.seed} />}
-      {fontsReady && (
+      {fontsReady && props.thumbnail && <ThumbnailCard project={project} title={props.thumbnail.title} subtitle={props.thumbnail.subtitle} width={width} height={height} />}
+      {fontsReady && !props.thumbnail && (
         <>
           <LyricsForTemplate props={props} cues={cues} ms={ms} width={width} height={height} templateId={templateId} />
           {titles.intro && <TitleCard win={titles.intro} ms={ms} style={resolveTextStyle(project.template.text, project.template.intro.style)} project={project} width={width} height={height} />}
@@ -217,7 +290,7 @@ export const LyricVideo: React.FC<VideoProps> = (props) => {
       )}
       {props.highQuality !== false && <GrainLayer amount={fx.grain} />}
       {props.showSafeArea && <SafeAreaOverlay project={project} width={width} height={height} />}
-      {props.audioSrc && <Html5Audio src={props.audioSrc} />}
+      {props.audioSrc && !props.thumbnail && <Html5Audio src={props.audioSrc} />}
     </AbsoluteFill>
   );
 };

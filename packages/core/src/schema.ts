@@ -300,5 +300,7 @@ export const VideoPropsSchema = z.object({
   output: z.object({ width: z.number().int().positive(), height: z.number().int().positive(), fps: z.number().int().positive() }).optional(),
   /** Preview quality hint: skip expensive effects (grain) in the editor if false. */
   highQuality: z.boolean().optional(),
+  /** Renders a YouTube thumbnail (title card on the background) instead of the lyrics. */
+  thumbnail: z.object({ title: z.string(), subtitle: z.string() }).optional(),
 });
 export type VideoProps = z.infer<typeof VideoPropsSchema>;

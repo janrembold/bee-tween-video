@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { makeCancelSignal, renderMedia, renderStill, selectComposition } from '@remotion/renderer';
 import type { ExportProfile } from '@bee/core';
-import { EXPORT_PRESETS, exportFileName, frameToMs, hasBlockingIssues, msToFrame, runPreflight, uniqueName, youtubeDescription, youtubeSubtitles } from '@bee/core';
+import { EXPORT_PRESETS, exportFileName, frameToMs, hasBlockingIssues, msToFrame, runPreflight, safeFileName, uniqueName, youtubeDescription, youtubeSubtitles } from '@bee/core';
 import { buildVideoProps, ffmpegPath, freeBytes, writeFileAtomic, loadProject, projectDir, projectFiles, projectFonts, readSettings, run } from '@bee/server';
 import { BUNDLED_FAMILIES } from '@bee/compositions/fonts-list';
 import type { JobContext } from '../context';
@@ -125,7 +125,10 @@ export async function runThumbnail(ctx: JobContext): Promise<Record<string, unkn
   const slug = ctx.job.projectSlug!;
   const atMs = Number(ctx.job.params.atMs ?? 0);
   const { project } = await loadProject(slug);
-  const profile = project.exports.find((p) => p.id === ctx.job.params.profileId) ?? EXPORT_PRESETS[0]!;
+  const youtube = ctx.job.params.mode === 'youtube';
+  const base = project.exports.find((p) => p.id === ctx.job.params.profileId) ?? EXPORT_PRESETS[0]!;
+  // YouTube thumbnails are 1280x720 (16:9) regardless of the video profile.
+  const profile = youtube ? { ...base, width: 1280, height: 720 } : base;
   const dir = projectDir(slug);
   const serveUrl = await getServeUrl(ctx.log);
   const server = await startFileServer(dir);
@@ -133,12 +136,21 @@ export async function runThumbnail(ctx: JobContext): Promise<Record<string, unkn
     const inputProps = await buildVideoProps(project, (rel) => `${server.url}/${rel.split('/').map(encodeURIComponent).join('/')}`, {
       output: { width: profile.width, height: profile.height, fps: profile.fps },
     });
+    if (youtube) {
+      inputProps.thumbnail = {
+        title: String(ctx.job.params.title ?? project.title),
+        subtitle: String(ctx.job.params.subtitle ?? project.artist),
+      };
+      inputProps.audioSrc = null;
+    }
     const browser = browserExecutable();
     const composition = await selectComposition({ serveUrl, id: 'LyricVideo', inputProps, ...(browser ? { browserExecutable: browser } : {}) });
     const frame = Math.min(composition.durationInFrames - 1, msToFrame(atMs, profile.fps));
     const outDir = path.join(dir, 'exports', 'thumbnails');
     await fs.mkdir(outDir, { recursive: true });
-    const out = path.join(outDir, `${project.slug}-${profile.id}-${Math.round(atMs)}ms.jpg`);
+    const out = youtube
+      ? path.join(outDir, `${safeFileName(`${project.artist} - ${project.title}`)} - YouTube Thumbnail.jpg`)
+      : path.join(outDir, `${project.slug}-${profile.id}-${Math.round(atMs)}ms.jpg`);
     await renderStill({ serveUrl, composition, inputProps, frame, output: out, imageFormat: 'jpeg', jpegQuality: 92, overwrite: true, ...(browser ? { browserExecutable: browser } : {}) });
     ctx.progress(1, 'Fertig');
     return { file: path.relative(dir, out) };

@@ -110,6 +110,20 @@ describe('full workflow', () => {
     expect(fs.existsSync(path.join(server.projectDir(slug), String(result.file)))).toBe(true);
   });
 
+  it.runIf(renderEnabled)('renders a 1280x720 YouTube thumbnail with the title', { timeout: 120_000 }, async () => {
+    const result = await runJob('thumbnail', slug, { atMs: 6000, mode: 'youtube' }, runThumbnail);
+    const file = path.join(server.projectDir(slug), String(result.file));
+    expect(file).toMatch(/YouTube Thumbnail\.jpg$/);
+    if (process.env.BEE_KEEP_THUMB) fs.copyFileSync(file, process.env.BEE_KEEP_THUMB);
+    const probe = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_streams', file]).toString());
+    expect([probe.streams[0].width, probe.streams[0].height]).toEqual([1280, 720]);
+  });
+
+  it('measures loudness during analysis without touching the audio', async () => {
+    const { project } = await server.loadProject(slug);
+    expect(project.analysis?.loudness?.integratedLufs).toBeLessThan(-20);
+  });
+
   it('duplicates, renames and archives the project', async () => {
     const copy = await server.duplicateProject(slug, 'Placeholder Copy');
     expect(copy.slug).toBe('placeholder-copy');
