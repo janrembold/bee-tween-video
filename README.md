@@ -105,8 +105,8 @@ Alle Animationen sind rein bildbasiert (aus der Framenummer berechnet) und damit
 |---|---|---|---|
 | YouTube Full HD | 1920×1080, 30 fps, H.264 | 12 Mbit/s | Original |
 | YouTube 4K | 3840×2160, 30 fps, H.264 | 45 Mbit/s | Original |
-| Vertical | 1080×1920 (Shorts/Reels/TikTok) | 10 Mbit/s | Original |
-| Square | 1080×1080 | 8 Mbit/s | Original |
+| Vertical | 1080×1920 (Shorts/Reels/TikTok) | 12 Mbit/s | Original |
+| Square | 1080×1080 | 10 Mbit/s | Original |
 | ProRes Master | 1920×1080 ProRes 422 HQ | – | PCM 24 bit |
 
 Audio: Remotion rendert stumm, danach legt FFmpeg das Original-Audio an. AAC-Quellen werden unverändert kopiert (bei ganzen Songs), alles andere wird genau einmal als AAC 320 kbit/s, 48 kHz kodiert, für ProRes als PCM. Keine Normalisierung, keine Lautheitsanpassung.
