@@ -2,7 +2,7 @@
   "name": "bee-tween-studio",
   "private": true,
   "version": "0.1.0",
-  "description": "Bee Tween \u2013 Lyric Video Studio: local lyric video creation with Remotion",
+  "description": "Bee Tween – Lyric Video Studio: local lyric video creation with Remotion",
   "type": "module",
   "packageManager": "pnpm@10.28.0",
   "engines": {
@@ -11,7 +11,7 @@
   "scripts": {
     "setup": "node scripts/setup.mjs",
     "dev": "node scripts/dev.mjs",
-    "build": "pnpm -r --filter ./packages/** build && pnpm --filter @bee/web build",
+    "build": "pnpm --filter @bee/web build",
     "start": "node scripts/start.mjs",
     "worker": "pnpm --filter @bee/worker start",
     "render": "pnpm --filter @bee/worker render",
@@ -20,7 +20,9 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "setup:python": "node scripts/setup.mjs --python-only",
+    "test:python": "cd analysis && uv run --group dev pytest -q"
   },
   "devDependencies": {
     "@bee/compositions": "workspace:*",
@@ -28,6 +30,7 @@
     "@bee/layout": "workspace:*",
     "@bee/server": "workspace:*",
     "@eslint/js": "9.39.5",
+    "@playwright/test": "1.66.1",
     "@types/node": "22.20.8",
     "eslint": "9.39.5",
     "eslint-plugin-react-hooks": "7.1.1",

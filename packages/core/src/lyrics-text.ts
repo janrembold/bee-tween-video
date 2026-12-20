@@ -2,7 +2,7 @@ import type { IdFactory } from './ids';
 import { randomIds } from './ids';
 import type { LyricLine, LyricWord, Section, SectionKind } from './schema';
 
-const SECTION_RE = /^\s*[[(]\s*([^\]\)]+?)\s*[\])]\s*:?\s*$/;
+const SECTION_RE = /^\s*[[(]\s*([^\])]+?)\s*[\])]\s*:?\s*$/;
 
 const SECTION_KINDS: [RegExp, SectionKind][] = [
   [/^pre[- ]?chorus/i, 'pre-chorus'],

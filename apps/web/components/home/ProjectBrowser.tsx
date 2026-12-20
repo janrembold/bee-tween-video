@@ -1,12 +1,17 @@
 'use client';
 import type { ProjectSummary } from '@bee/server/projects-types';
-import { AlertTriangle, FolderOpen, Loader2, Music2, Plus, Sparkles, Upload } from 'lucide-react';
+import { AlertTriangle, FolderOpen, Layers, Loader2, Music2, Plus, Settings2, Sparkles, Upload } from 'lucide-react';
+import type { Settings } from '@bee/server/projects-types';
+import { useJobs } from '@/lib/jobs';
+import { NativeSelect } from '@/components/ui/input';
+import { Switch } from '@/components/ui/misc';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge, Dialog } from '@/components/ui/misc';
+import { NumberField } from '@/components/ui/number-field';
 import { api, fileUrl, formatDuration } from '@/lib/utils';
 
 type System = { dataDir: string; ffmpeg: string | null; python: string | null; platform: string; workerAlive: boolean; freeBytes?: number };
@@ -20,10 +25,16 @@ export function ProjectBrowser() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [drag, setDrag] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const refresh = useCallback(() => {
     api<{ projects: ProjectSummary[] }>('/api/projects').then((r) => setProjects(r.projects)).catch((e) => setError(e.message));
   }, []);
+  const jobs = useJobs(undefined, (j) => {
+    if (j.type === 'batch') refresh();
+  });
+  const batchJob = jobs.find((j) => j.type === 'batch' && (j.status === 'running' || j.status === 'queued'));
+  const lastBatch = jobs.find((j) => j.type === 'batch');
   useEffect(() => {
     refresh();
     api<System>('/api/system').then(setSystem).catch(() => undefined);
@@ -84,6 +95,9 @@ export function ProjectBrowser() {
         <div className="flex items-center gap-2">
           {system && !system.ffmpeg && <Badge tone="bad">FFmpeg fehlt</Badge>}
           {system && !system.python && <Badge tone="muted">Python-Analyse nicht installiert</Badge>}
+          <Button variant="ghost" size="icon" onClick={() => setSettingsOpen(true)} title="Einstellungen">
+            <Settings2 />
+          </Button>
           <Button variant="primary" onClick={() => setNewOpen(true)}>
             <Plus /> Neues Projekt
           </Button>
@@ -107,6 +121,26 @@ export function ProjectBrowser() {
             <AlertTriangle className="size-4" /> {error}
           </div>
         )}
+
+        <div className="mb-8 flex items-center gap-4 rounded-lg border border-line bg-panel px-4 py-3">
+          <Layers className="size-5 shrink-0 text-accent" />
+          <div className="min-w-0 flex-1">
+            <div className="text-[13px] font-medium">Batch-Modus</div>
+            <div className="text-[11.5px] text-muted">
+              Jeder Unterordner in <code className="text-fg">{system ? `${system.dataDir}/input` : 'input/'}</code> mit einer Audiodatei (plus optional Bild und lyrics.txt) wird zum Projekt: Import, Analyse, Synchronisation, letztes Design, Vorschau-Render und Prüfung. Finale Videos renderst du selbst.
+            </div>
+            {batchJob && (
+              <div className="mt-1 text-[11.5px] text-accent">
+                {batchJob.message ?? 'Wartet…'} · {Math.round(batchJob.progress * 100)} %
+              </div>
+            )}
+            {!batchJob && lastBatch?.status === 'done' && <div className="mt-1 text-[11.5px] text-ok">Letzter Batch: {String((lastBatch.result as { summary?: string } | undefined)?.summary ?? 'fertig')}</div>}
+            {!batchJob && lastBatch?.status === 'failed' && <div className="mt-1 text-[11.5px] text-bad">{lastBatch.error}</div>}
+          </div>
+          <Button disabled={!!batchJob} onClick={() => void api('/api/jobs', { method: 'POST', json: { type: 'batch', params: {} } }).catch((e) => setError(e.message))}>
+            {batchJob ? <Loader2 className="animate-spin" /> : <Layers />} Batch starten
+          </Button>
+        </div>
 
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-subtle">Projekte</h2>
@@ -136,6 +170,8 @@ export function ProjectBrowser() {
         )}
       </main>
 
+      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
+
       <Dialog open={newOpen} onOpenChange={setNewOpen} title="Neues Projekt" width={420}>
         <form
           onSubmit={(e) => {
@@ -156,5 +192,55 @@ export function ProjectBrowser() {
         </form>
       </Dialog>
     </div>
+  );
+}
+
+function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const [s, setS] = useState<Settings | null>(null);
+  useEffect(() => {
+    if (open) api<{ settings: Settings }>('/api/settings').then((r) => setS(r.settings)).catch(() => undefined);
+  }, [open]);
+  const patch = (p: Partial<Settings>) => {
+    setS((cur) => (cur ? { ...cur, ...p } : cur));
+    void api('/api/settings', { method: 'PUT', json: p });
+  };
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange} title="Einstellungen" width={480}>
+      {!s ? (
+        <Loader2 className="size-4 animate-spin" />
+      ) : (
+        <div className="space-y-3 text-[12px]">
+          <label className="grid grid-cols-[180px_1fr] items-center gap-2">
+            <span className="text-muted">Transkription</span>
+            <NativeSelect value={s.transcriptionProvider} onChange={(e) => patch({ transcriptionProvider: e.target.value as Settings['transcriptionProvider'] })}>
+              <option value="auto">Automatisch (MLX auf Apple Silicon, sonst whisper.cpp)</option>
+              <option value="mlx-whisper">mlx-whisper</option>
+              <option value="whisper-cpp">whisper.cpp</option>
+            </NativeSelect>
+          </label>
+          <label className="grid grid-cols-[180px_1fr] items-center gap-2">
+            <span className="text-muted">Whisper-Modell</span>
+            <NativeSelect value={s.whisperModel} onChange={(e) => patch({ whisperModel: e.target.value })}>
+              {['large-v3-turbo', 'large-v3', 'medium', 'small', 'base'].map((m) => (
+                <option key={m}>{m}</option>
+              ))}
+            </NativeSelect>
+          </label>
+          <label className="grid grid-cols-[180px_1fr] items-center gap-2">
+            <span className="text-muted">Gesangstrennung standardmäßig</span>
+            <Switch checked={s.useVocalSeparation} onCheckedChange={(v) => patch({ useVocalSeparation: v })} />
+          </label>
+          <label className="grid grid-cols-[180px_1fr] items-center gap-2">
+            <span className="text-muted">Parallele Renders</span>
+            <NumberField value={s.maxParallelRenders} min={1} max={4} slider={false} onChange={(v) => patch({ maxParallelRenders: v })} />
+          </label>
+          <label className="grid grid-cols-[180px_1fr] items-center gap-2">
+            <span className="text-muted">Parallele Analysen</span>
+            <NumberField value={s.maxParallelAnalyses} min={1} max={4} slider={false} onChange={(v) => patch({ maxParallelAnalyses: v })} />
+          </label>
+          <p className="text-[11px] text-subtle">Modelle werden beim ersten Gebrauch einmalig heruntergeladen und danach offline genutzt.</p>
+        </div>
+      )}
+    </Dialog>
   );
 }

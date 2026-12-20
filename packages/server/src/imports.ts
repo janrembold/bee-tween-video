@@ -19,7 +19,9 @@ async function placeFile(slug: string, sub: string, srcFile: string, originalNam
   return path.posix.join(sub, name);
 }
 
-const isDefaultTitle = (t: string) => !t || t === 'Untitled' || t === 'Neues Projekt';
+/** Placeholder titles that the audio's own title tag may replace (incl. a title derived from the file name). */
+const fileTitle = (name: string) => name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
+const isDefaultTitle = (t: string, originalName?: string) => !t || t === 'Untitled' || t === 'Neues Projekt' || (!!originalName && t === fileTitle(originalName));
 
 /**
  * Imports any supported file into a project. The original upload is copied unchanged;
@@ -40,7 +42,7 @@ export async function importIntoProject(slug: string, srcFile: string, originalN
     const { cover: _c, ...rest } = info;
     project.audio = { ...rest, path: rel, originalName, ...(coverPath ? { coverPath } : {}) };
     project.durationMs = info.durationMs;
-    if (info.tags.title && isDefaultTitle(project.title)) project.title = info.tags.title;
+    if (info.tags.title && isDefaultTitle(project.title, originalName)) project.title = info.tags.title;
     if (info.tags.artist && (project.artist === 'Bee Tween' || !project.artist)) project.artist = info.tags.artist;
     if (info.tags.album) project.album = info.tags.album;
     if (coverPath && !project.backgrounds.length) project.backgrounds.push({ id: createId('bg'), kind: 'image', path: coverPath });

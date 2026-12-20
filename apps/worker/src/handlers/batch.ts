@@ -110,5 +110,9 @@ export async function runBatch(ctx: JobContext): Promise<Record<string, unknown>
     }
   }
   ctx.progress(1, 'Fertig');
-  return { processed: results.length, results };
+  const ok = results.filter((r) => r.status === 'ok').length;
+  const review = results.filter((r) => r.status === 'needs-review').length;
+  const failed = results.filter((r) => r.status === 'failed').length;
+  const summary = results.length ? `${results.length} Songs: ${ok} bereit, ${review} zu prüfen, ${failed} fehlgeschlagen` : 'Keine neuen Song-Ordner gefunden';
+  return { processed: results.length, summary, results };
 }

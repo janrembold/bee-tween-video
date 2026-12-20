@@ -1,6 +1,7 @@
 import type { ExportProfile, LyricProject } from './schema';
 
 /** Characters that are not allowed in macOS/Windows file names. */
+// eslint-disable-next-line no-control-regex -- control characters are exactly what must be removed
 const UNSAFE = /[\\/:*?"<>|\u0000-\u001f]/g;
 
 export function safeFileName(name: string): string {

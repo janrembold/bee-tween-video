@@ -288,7 +288,8 @@ export function alignLyrics(lines: LyricLine[], transcript: TranscriptWord[], op
     const nextLineStart = out[idx + 1]?.words[0]?.startMs ?? opts.durationMs;
     const words = line.words.map((w, wi) => {
       const nextStart = line.words[wi + 1]?.startMs ?? nextLineStart;
-      let { startMs, endMs } = w;
+      const { startMs } = w;
+      let { endMs } = w;
       let issue = w.issue;
       if (endMs > nextStart && wi + 1 < line.words.length) endMs = Math.max(startMs + 1, nextStart);
       if (endMs - startMs > maxWordMs) {

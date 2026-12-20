@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "tsx src/main.ts",
+    "dev": "tsx watch src/main.ts",
     "render": "tsx src/cli-render.ts",
     "typecheck": "tsc -p tsconfig.json"
   },
