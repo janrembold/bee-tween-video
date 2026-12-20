@@ -1,8 +1,8 @@
 'use client';
 import type { ExportProfile, LyricProject, PreflightIssue } from '@bee/core';
-import { estimateExportBytes, exportFileName, formatClock, hasBlockingIssues, isTimed, parseTimestamp, resolveTextStyle } from '@bee/core';
+import { estimateExportBytes, exportFileName, formatClock, hasBlockingIssues, isTimed, parseTimestamp, resolveTextStyle, youtubeChapters, youtubeDescription } from '@bee/core';
 import { placeText } from '@bee/compositions';
-import { AlertTriangle, CircleX, Clapperboard, Image as ImageIcon, Loader2, Play } from 'lucide-react';
+import { AlertTriangle, Check, CircleX, Clapperboard, Copy, Download, Image as ImageIcon, Loader2, Play, MonitorPlay } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/input';
@@ -98,6 +98,46 @@ function ProfileRow({ profile, onChange }: { profile: ExportProfile; onChange: (
           </label>
         </div>
       )}
+    </div>
+  );
+}
+
+function YouTubeSection() {
+  const project = useEditor((s) => s.project)!;
+  const [copied, setCopied] = useState(false);
+  const chapters = youtubeChapters(project);
+  const description = youtubeDescription(project);
+  return (
+    <div>
+      <h4 className="mb-1.5 flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-subtle">
+        <MonitorPlay className="size-3.5" /> YouTube-Paket
+      </h4>
+      <div className="grid grid-cols-[1fr_auto] gap-3 rounded border border-line p-2.5">
+        <div className="min-w-0">
+          <div className="mb-1 text-[11px] text-muted">Kapitel für die Beschreibung (aus den Abschnitten)</div>
+          {chapters.text ? <pre className="max-h-[110px] overflow-auto whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-fg">{chapters.text}</pre> : null}
+          {!chapters.valid && <div className="mt-1 text-[11px] text-warn">{chapters.reason}</div>}
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Button
+            size="sm"
+            onClick={() => {
+              void navigator.clipboard.writeText(description).then(() => {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1500);
+              });
+            }}
+          >
+            {copied ? <Check /> : <Copy />} Beschreibung kopieren
+          </Button>
+          <Button size="sm" variant="ghost" asChild>
+            <a href={`/api/projects/${project.slug}/youtube?download=srt`} download>
+              <Download /> Untertitel (.srt)
+            </a>
+          </Button>
+        </div>
+      </div>
+      <p className="mt-1.5 text-[10.5px] text-subtle">Die Untertitel entsprechen genau dem Video (inkl. globalem Offset). Bei jedem vollständigen Render werden .srt und Beschreibung zusätzlich neben das Video gelegt. Hochgeladen wird nichts automatisch.</p>
     </div>
   );
 }
@@ -248,6 +288,8 @@ export function ExportDialog() {
             </div>
           </div>
         </div>
+
+        <YouTubeSection />
 
         <div>
           <div className="mb-1.5 flex items-center gap-2">

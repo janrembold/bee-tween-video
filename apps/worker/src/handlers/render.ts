@@ -2,8 +2,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { makeCancelSignal, renderMedia, renderStill, selectComposition } from '@remotion/renderer';
 import type { ExportProfile } from '@bee/core';
-import { EXPORT_PRESETS, exportFileName, frameToMs, hasBlockingIssues, msToFrame, runPreflight, uniqueName } from '@bee/core';
-import { buildVideoProps, ffmpegPath, freeBytes, loadProject, projectDir, projectFiles, projectFonts, readSettings, run } from '@bee/server';
+import { EXPORT_PRESETS, exportFileName, frameToMs, hasBlockingIssues, msToFrame, runPreflight, uniqueName, youtubeDescription, youtubeSubtitles } from '@bee/core';
+import { buildVideoProps, ffmpegPath, freeBytes, writeFileAtomic, loadProject, projectDir, projectFiles, projectFonts, readSettings, run } from '@bee/server';
 import { BUNDLED_FAMILIES } from '@bee/compositions/fonts-list';
 import type { JobContext } from '../context';
 import { startFileServer } from '../file-server';
@@ -107,6 +107,13 @@ export async function runRender(ctx: JobContext): Promise<Record<string, unknown
     }
     await fs.rm(videoOnly, { force: true });
     const stat = await fs.stat(out);
+    // Upload companions for a full-length video: subtitles matching the video and a description with chapters.
+    if (!params.preview && !frameRange) {
+      const base = out.replace(/\.(mp4|mov)$/i, '');
+      await writeFileAtomic(`${base}.srt`, youtubeSubtitles(project));
+      await writeFileAtomic(`${base} - YouTube.txt`, youtubeDescription(project));
+      ctx.log('YouTube-Untertitel (.srt) und Beschreibung mit Kapiteln gespeichert');
+    }
     ctx.progress(1, 'Fertig');
     return { file: path.relative(dir, out), sizeBytes: stat.size, profile: profile.id, preview: !!params.preview };
   } finally {
