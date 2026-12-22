@@ -210,7 +210,7 @@ export const TitleCardSchema = z.object({
 });
 export type TitleCard = z.infer<typeof TitleCardSchema>;
 
-export const TemplateIdSchema = z.enum(['cinematic-soul', 'modern-neo-soul', 'minimal-poetry', 'word-highlight', 'still-cover']);
+export const TemplateIdSchema = z.enum(['cinematic-soul', 'modern-neo-soul', 'minimal-poetry', 'word-highlight', 'still-cover', 'stream-lounge']);
 export type TemplateId = z.infer<typeof TemplateIdSchema>;
 
 export const TemplateConfigSchema = z.object({

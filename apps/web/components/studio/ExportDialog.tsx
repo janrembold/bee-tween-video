@@ -1,7 +1,7 @@
 'use client';
 import type { ExportProfile, LyricProject, PreflightIssue } from '@bee/core';
 import { estimateExportBytes, exportFileName, formatClock, hasBlockingIssues, isTimed, parseTimestamp, resolveTextStyle, youtubeChapters, youtubeDescription } from '@bee/core';
-import { placeText } from '@bee/compositions';
+import { placeText, styleForFormat } from '@bee/compositions';
 import { AlertTriangle, Check, CircleX, Clapperboard, Copy, Download, Image as ImageIcon, Loader2, Play, MonitorPlay } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -29,7 +29,7 @@ async function measureLayout(project: LyricProject, profiles: ExportProfile[]) {
     let overflow = false;
     let shrunk = false;
     for (const p of profiles) {
-      const r = placeText(line.text, style, project.template.layout, p.width, p.height);
+      const r = placeText(line.text, styleForFormat(project, style, p.width, p.height), project.template.layout, p.width, p.height);
       overflow ||= r.layout.overflow;
       shrunk ||= r.layout.shrunk;
     }

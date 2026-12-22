@@ -107,6 +107,7 @@ Shift+Ziehen im Zeitlineal setzt einen Loop-Bereich. In Textfeldern gelten die n
 | Minimal Poetry | Große kursive Playfair Display, entsättigt, kaum Bewegung |
 | Word Highlight | Ganze Zeile, das gesungene Wort wird dezent hervorgehoben (braucht Wortzeiten) |
 | Still Cover | Cover, unscharfer Hintergrund, Titel/Künstler, optionaler Visualizer |
+| Stream Lounge | Look wie ein Musik-Livestream: Bild formatfüllend, links Songtitel, Lyrics und schmales Frequenzband, weiche Abdunklung dahinter, optional Schnee. In langen Pausen steht statt der Lyrics der Künstlername |
 
 Alle Animationen sind rein bildbasiert (aus der Framenummer berechnet) und damit deterministisch. Zufall (Korn, Partikel) nutzt feste Seeds.
 

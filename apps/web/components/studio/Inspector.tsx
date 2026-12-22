@@ -252,6 +252,31 @@ function TemplateOptionsSection() {
         </Field>
       </Section>
     );
+  if (tpl.templateId === 'stream-lounge')
+    return (
+      <Section title={TEMPLATE_INFO[tpl.templateId].name}>
+        <Field label="Titel zeigen">
+          <Switch checked={bool('showTitle', true)} onCheckedChange={(v) => setOpt('showTitle', v)} />
+        </Field>
+        <Field label="Titelgröße">
+          <NumberField value={num('titleSize', 42)} min={20} max={90} step={1} unit="px" onChange={(v) => setOpt('titleSize', v)} />
+        </Field>
+        <Field label="Frequenzband">
+          <Switch checked={bool('visualizer', true)} onCheckedChange={(v) => setOpt('visualizer', v)} />
+        </Field>
+        <Field label="Abdunklung" hint="Weicher Schatten hinter dem Textblock, damit die Lyrics auf hellen Bildern lesbar bleiben">
+          <NumberField value={num('shade', 0.6)} min={0} max={1} step={0.01} onChange={(v) => setOpt('shade', v)} />
+        </Field>
+        <Field label="Schnee">
+          <Switch checked={bool('snow', true)} onCheckedChange={(v) => setOpt('snow', v)} />
+        </Field>
+        {bool('snow', true) && (
+          <Field label="Schneemenge">
+            <NumberField value={num('snowAmount', 0.5)} min={0.1} max={1} step={0.01} onChange={(v) => setOpt('snowAmount', v)} />
+          </Field>
+        )}
+      </Section>
+    );
   return null;
 }
 

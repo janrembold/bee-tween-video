@@ -5,6 +5,7 @@ import { useAudioData, visualizeAudio } from '@remotion/media-utils';
 import React, { useMemo } from 'react';
 import { AbsoluteFill, Html5Audio, Img, interpolate, useCurrentFrame, useVideoConfig } from 'remotion';
 import { BackgroundLayer, GradeLayer, GrainLayer, ParticleLayer } from './background';
+import { SnowLayer, StreamLounge } from './stream';
 import { useFonts, type FontRequest } from './fonts';
 import { LyricBlock, cueAnimation, placeText } from './text';
 
@@ -76,7 +77,7 @@ const TitleCard: React.FC<{ win: TitleWindow; ms: number; style: TextStyle; proj
 const ThumbnailCard: React.FC<{ project: LyricProject; title: string; subtitle: string; width: number; height: number }> = ({ project, title, subtitle, width, height }) => {
   const base = project.template.text;
   const templateId = project.template.templateId;
-  const left = templateId === 'modern-neo-soul' || templateId === 'still-cover';
+  const left = templateId === 'modern-neo-soul' || templateId === 'still-cover' || templateId === 'stream-lounge';
   const scale = Math.min(width, height) / 1080;
   const style: TextStyle = {
     ...base,
@@ -170,19 +171,23 @@ const AudioBars: React.FC<{ src: string; color: string; width: number; height: n
 type TemplateProps = {
   props: VideoProps;
   cues: Cue[];
+  titles: ReturnType<typeof titleWindows>;
   ms: number;
   width: number;
   height: number;
 };
 
 /** Templates differ in how cues are drawn and which background they use. */
-const LyricsForTemplate: React.FC<TemplateProps & { templateId: TemplateId }> = ({ props, cues, ms, width, height, templateId }) => {
+const LyricsForTemplate: React.FC<TemplateProps & { templateId: TemplateId }> = ({ props, cues, titles, ms, width, height, templateId }) => {
   const { project } = props;
   const opts = project.template.options;
   const cue = cueAt(cues, ms);
   // During a short crossfade the previous cue may still be fading; draw both.
   const prev = cue ? cues[cues.indexOf(cue) - 1] : cues.filter((c) => c.hideMs <= ms).at(-1);
   const visible = [prev, cue].filter((c): c is Cue => !!c && ms >= c.showMs && ms < c.hideMs + 1);
+
+  if (templateId === 'stream-lounge')
+    return <StreamLounge props={props} cues={cues} visible={visible} titles={titles} ms={ms} width={width} height={height} styleOf={(c) => styleFor(project, c)} />;
 
   if (templateId === 'still-cover') {
     const scale = Math.min(width, height) / 1080;
@@ -281,10 +286,13 @@ export const LyricVideo: React.FC<VideoProps> = (props) => {
       <BackgroundLayer project={project} cues={cues} assetUrls={props.assetUrls} fx={fx} override={override} extraScale={extraScale} />
       <GradeLayer fx={fx} />
       {fx.particles.enabled && <ParticleLayer amount={fx.particles.amount} seed={fx.particles.seed} />}
+      {templateId === 'stream-lounge' && bool(project.template.options.snow, true) && (
+        <SnowLayer amount={num(project.template.options.snowAmount, 0.5)} seed={fx.particles.seed} />
+      )}
       {fontsReady && props.thumbnail && <ThumbnailCard project={project} title={props.thumbnail.title} subtitle={props.thumbnail.subtitle} width={width} height={height} />}
       {fontsReady && !props.thumbnail && (
         <>
-          <LyricsForTemplate props={props} cues={cues} ms={ms} width={width} height={height} templateId={templateId} />
+          <LyricsForTemplate props={props} cues={cues} titles={titles} ms={ms} width={width} height={height} templateId={templateId} />
           {titles.intro && <TitleCard win={titles.intro} ms={ms} style={resolveTextStyle(project.template.text, project.template.intro.style)} project={project} width={width} height={height} />}
           {titles.outro && <TitleCard win={titles.outro} ms={ms} style={resolveTextStyle(project.template.text, project.template.outro.style)} project={project} width={width} height={height} />}
         </>

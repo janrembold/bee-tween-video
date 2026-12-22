@@ -162,6 +162,24 @@ export const TEMPLATE_DEFAULTS: Record<TemplateId, TemplateDefaults> = {
     background: { zoomStart: 1, zoomEnd: 1, blur: 40, dim: 0.5, grain: 0.08, vignette: 0.3 },
     options: { showTitle: true, visualizer: true, coverSize: 0.5 },
   },
+  'stream-lounge': {
+    text: {
+      fontFamily: 'Lora',
+      fontWeight: 500,
+      fontSize: 54,
+      minFontSize: 40,
+      color: '#FFFFFF',
+      letterSpacingEm: 0,
+      lineHeight: 1.25,
+      position: { x: 0, y: 0.86 },
+      maxWidth: 0.5,
+      animation: 'fade',
+      shadow: { enabled: true, color: '#000000', opacity: 0.55, blur: 16, offsetY: 2 },
+    },
+    layout: { safeArea: { top: 0.08, right: 0.06, bottom: 0.1, left: 0.06 } },
+    background: { zoomEnd: 1.05, panAmount: 0, brightness: 1, saturation: 1, dim: 0, grain: 0.06, vignette: 0.25, overlayOpacity: 0 },
+    options: { showTitle: true, titleSize: 42, visualizer: true, shade: 0.6, snow: true, snowAmount: 0.5 },
+  },
 };
 
 export const TEMPLATE_INFO: Record<TemplateId, { name: string; description: string; requiresWordTiming: boolean }> = {
@@ -188,6 +206,11 @@ export const TEMPLATE_INFO: Record<TemplateId, { name: string; description: stri
   'still-cover': {
     name: 'Still Cover',
     description: 'Statisches Cover, unscharfer Hintergrund, Titel und Künstler, optional Visualizer.',
+    requiresWordTiming: false,
+  },
+  'stream-lounge': {
+    name: 'Stream Lounge',
+    description: 'Look wie ein Musik-Livestream: Bild formatfüllend, links Songtitel, Lyrics und schmales Frequenzband, optional Schnee.',
     requiresWordTiming: false,
   },
 };
