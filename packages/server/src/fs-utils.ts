@@ -44,32 +44,3 @@ export function sha256File(file: string): Promise<string> {
       .on('end', () => resolve(h.digest('hex')));
   });
 }
-
-export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
-
-/** Lists files recursively (relative paths). */
-export async function listFiles(dir: string, base = dir): Promise<string[]> {
-  if (!(await exists(dir))) return [];
-  const out: string[] = [];
-  for (const e of await fs.readdir(dir, { withFileTypes: true })) {
-    const full = path.join(dir, e.name);
-    if (e.isDirectory()) out.push(...(await listFiles(full, base)));
-    else out.push(path.relative(base, full));
-  }
-  return out;
-}
-
-export async function dirSize(dir: string): Promise<number> {
-  let total = 0;
-  for (const f of await listFiles(dir)) total += (await fs.stat(path.join(dir, f))).size;
-  return total;
-}
-
-export async function freeBytes(dir: string): Promise<number | undefined> {
-  try {
-    const s = await fs.statfs(dir);
-    return s.bavail * s.bsize;
-  } catch {
-    return undefined;
-  }
-}

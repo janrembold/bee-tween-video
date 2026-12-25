@@ -1,8 +1,8 @@
 {
-  "name": "bee-tween-studio",
+  "name": "bee-tween-video",
   "private": true,
-  "version": "0.1.0",
-  "description": "Bee Tween – Lyric Video Studio: local lyric video creation with Remotion",
+  "version": "0.2.0",
+  "description": "Lyric videos for Bee Tween, made locally",
   "type": "module",
   "packageManager": "pnpm@10.28.0",
   "engines": {
@@ -10,24 +10,16 @@
   },
   "scripts": {
     "setup": "node scripts/setup.mjs",
-    "dev": "node scripts/dev.mjs",
-    "build": "pnpm --filter @bee/web build",
     "start": "node scripts/start.mjs",
-    "worker": "pnpm --filter @bee/worker start",
-    "render": "pnpm --filter @bee/worker render",
-    "studio": "pnpm --filter @bee/compositions studio",
+    "dev": "node scripts/dev.mjs",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "e2e": "playwright test",
-    "setup:python": "node scripts/setup.mjs --python-only",
-    "test:python": "cd analysis && uv run --group dev pytest -q"
+    "e2e": "playwright test"
   },
   "devDependencies": {
     "@bee/compositions": "workspace:*",
     "@bee/core": "workspace:*",
-    "@bee/layout": "workspace:*",
     "@bee/server": "workspace:*",
     "@eslint/js": "9.39.5",
     "@playwright/test": "1.66.1",

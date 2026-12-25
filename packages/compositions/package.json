@@ -1,21 +1,16 @@
 {
   "name": "@bee/compositions",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "exports": {
-    ".": "./src/index.ts",
-    "./fonts": "./src/fonts.ts",
-    "./fonts-list": "./src/fonts-list.ts"
-  },
+  "exports": { ".": "./src/LyricVideo.tsx" },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "studio": "remotion studio src/entry.ts"
+    "studio": "remotion studio src/entry.tsx"
   },
   "dependencies": {
     "@bee/core": "workspace:*",
-    "@bee/layout": "workspace:*",
-    "@remotion/fonts": "4.0.550",
+    "@fontsource-variable/lora": "6.0.0",
     "@remotion/media-utils": "4.0.550",
     "react": "19.3.1",
     "react-dom": "19.3.1",

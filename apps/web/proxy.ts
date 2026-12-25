@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 /**
- * The studio is a local tool: only requests addressed to localhost are served.
+ * The app is a local tool: only requests addressed to localhost are served.
  * This blocks DNS-rebinding attempts from web pages even though the server binds to 127.0.0.1.
  */
 export function proxy(req: NextRequest) {

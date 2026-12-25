@@ -1,27 +1,22 @@
 {
   "name": "@bee/worker",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "tsx src/main.ts",
     "dev": "tsx watch src/main.ts",
-    "render": "tsx src/cli-render.ts",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "@bee/compositions": "workspace:*",
     "@bee/core": "workspace:*",
-    "@bee/layout": "workspace:*",
     "@bee/server": "workspace:*",
     "@remotion/bundler": "4.0.550",
-    "@remotion/install-whisper-cpp": "4.0.550",
     "@remotion/renderer": "4.0.550",
-    "music-metadata": "13.6.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "remotion": "4.0.550",
-    "zod": "4.6.7"
+    "remotion": "4.0.550"
   },
   "devDependencies": {
     "tsx": "4.23.16"

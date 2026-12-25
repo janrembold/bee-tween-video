@@ -1,25 +1,9 @@
 [project]
 name = "bee-analysis"
-version = "0.1.0"
-description = "Local audio analysis for Bee Tween Lyric Video Studio (beats, transcription, vocal separation)"
+version = "0.2.0"
+description = "Local speech recognition for the lyric timing"
 requires-python = ">=3.11,<3.14"
-dependencies = [
-  "numpy>=1.26",
-  "librosa>=0.10.2",
-  "soundfile>=0.12",
-]
-
-[project.optional-dependencies]
-# Transcription with word timestamps on Apple Silicon (MLX). Models come from Hugging Face on first use.
-mlx = ["mlx-whisper>=0.4.3; sys_platform == 'darwin' and platform_machine == 'arm64'"]
-# Vocal separation (analysis only, the original audio is never changed).
-separation = ["audio-separator>=0.49"]
-
-[dependency-groups]
-dev = ["pytest>=8"]
+dependencies = ["mlx-whisper>=0.4.3; sys_platform == 'darwin' and platform_machine == 'arm64'"]
 
 [tool.uv]
 package = false
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]

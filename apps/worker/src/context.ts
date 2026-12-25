@@ -1,24 +1,20 @@
-import type { Job } from '@bee/server';
-import { clearCancel, isCancelRequested, writeJob } from '@bee/server';
+import { clearCancel, isCancelRequested, writeJob, type Job } from '@bee/server';
 
 export type JobContext = {
   job: Job;
   signal: AbortSignal;
   log: (line: string) => void;
   progress: (p: number, message?: string) => void;
-  flush: () => Promise<void>;
 };
 
-/** Wraps a job with throttled progress writes, ETA estimation and cancellation polling. */
+/** Wraps a job with throttled progress writes and cancellation polling. */
 export function createContext(job: Job): JobContext & { dispose: () => Promise<void> } {
   const controller = new AbortController();
-  const started = Date.now();
-  let dirty = true;
+  let dirty = false;
   let writing: Promise<void> = Promise.resolve();
   const flush = () => {
-    if (!dirty) return writing;
+    if (dirty) writing = writing.then(() => writeJob(job)).catch(() => undefined);
     dirty = false;
-    writing = writing.then(() => writeJob(job)).catch(() => undefined);
     return writing;
   };
   const timer = setInterval(async () => {
@@ -35,11 +31,8 @@ export function createContext(job: Job): JobContext & { dispose: () => Promise<v
     progress: (p, message) => {
       job.progress = Math.max(0, Math.min(1, p));
       if (message) job.message = message;
-      const elapsed = Date.now() - started;
-      if (p > 0.02) job.etaMs = Math.round((elapsed / p) * (1 - p));
       dirty = true;
     },
-    flush,
     dispose: async () => {
       clearInterval(timer);
       await flush();

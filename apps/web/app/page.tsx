@@ -1,5 +1,5 @@
-import { ProjectBrowser } from '@/components/home/ProjectBrowser';
+import { Home } from '@/components/Home';
 
-export default function Home() {
-  return <ProjectBrowser />;
+export default function Page() {
+  return <Home />;
 }

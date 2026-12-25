@@ -5,7 +5,7 @@ import { createId } from '@bee/core';
 import { exists, readJson, writeJsonAtomic } from './fs-utils';
 import { HttpError, jobsDir } from './paths';
 
-export const JobTypeSchema = z.enum(['analyze-audio', 'transcribe', 'align', 'render', 'thumbnail', 'batch']);
+export const JobTypeSchema = z.enum(['sync', 'render']);
 export type JobType = z.infer<typeof JobTypeSchema>;
 
 export const JobStatusSchema = z.enum(['queued', 'running', 'done', 'failed', 'canceled']);
@@ -14,15 +14,13 @@ export type JobStatus = z.infer<typeof JobStatusSchema>;
 export const JobSchema = z.object({
   id: z.string(),
   type: JobTypeSchema,
-  projectSlug: z.string().optional(),
-  label: z.string(),
-  params: z.record(z.string(), z.unknown()),
+  slug: z.string(),
   status: JobStatusSchema,
   progress: z.number().min(0).max(1),
-  etaMs: z.number().optional(),
   message: z.string().optional(),
   log: z.array(z.string()),
-  result: z.record(z.string(), z.unknown()).optional(),
+  /** Rendered video, relative to the song folder. */
+  file: z.string().optional(),
   error: z.string().optional(),
   createdAt: z.string(),
   startedAt: z.string().optional(),
@@ -36,19 +34,11 @@ const jobFile = (id: string) => {
 };
 const cancelFile = (id: string) => path.join(jobsDir(), `${id}.cancel`);
 
-export async function enqueueJob(input: { type: JobType; projectSlug?: string; label: string; params?: Record<string, unknown> }): Promise<Job> {
-  await fs.mkdir(jobsDir(), { recursive: true });
-  const job: Job = {
-    id: `${Date.now().toString(36)}-${createId()}`,
-    type: input.type,
-    ...(input.projectSlug ? { projectSlug: input.projectSlug } : {}),
-    label: input.label,
-    params: input.params ?? {},
-    status: 'queued',
-    progress: 0,
-    log: [],
-    createdAt: new Date().toISOString(),
-  };
+/** Queues a job. If the same one is already waiting, that one is returned. */
+export async function enqueueJob(type: JobType, slug: string): Promise<Job> {
+  const waiting = (await listJobs(slug)).find((j) => j.type === type && j.status === 'queued');
+  if (waiting) return waiting;
+  const job: Job = { id: `${Date.now().toString(36)}-${createId()}`, type, slug, status: 'queued', progress: 0, log: [], createdAt: new Date().toISOString() };
   await writeJsonAtomic(jobFile(job.id), job);
   return job;
 }
@@ -64,24 +54,18 @@ export async function writeJob(job: Job): Promise<void> {
   await writeJsonAtomic(jobFile(job.id), { ...job, log: job.log.slice(-300) });
 }
 
-export async function listJobs(filter: { projectSlug?: string; limit?: number } = {}): Promise<Job[]> {
+/** All jobs, newest first. */
+export async function listJobs(slug?: string): Promise<Job[]> {
   await fs.mkdir(jobsDir(), { recursive: true });
   const files = (await fs.readdir(jobsDir())).filter((f) => f.endsWith('.json')).sort().reverse();
-  const out: Job[] = [];
-  for (const f of files) {
-    const r = JobSchema.safeParse(await readJson(path.join(jobsDir(), f)).catch(() => null));
-    if (!r.success) continue;
-    if (filter.projectSlug && r.data.projectSlug !== filter.projectSlug) continue;
-    out.push(r.data);
-    if (filter.limit && out.length >= filter.limit) break;
-  }
-  return out;
+  const jobs = await Promise.all(files.map(async (f) => JobSchema.safeParse(await readJson(path.join(jobsDir(), f)).catch(() => null)).data));
+  return jobs.filter((j): j is Job => !!j && (!slug || j.slug === slug));
 }
 
 /** Cancellation is a separate marker file so it never races with progress writes. */
 export async function requestCancel(id: string): Promise<void> {
   const job = await readJob(id);
-  if (!job) throw new HttpError(404, 'Job nicht gefunden');
+  if (!job) throw new HttpError(404, 'Auftrag nicht gefunden');
   if (job.status === 'queued') {
     await writeJob({ ...job, status: 'canceled', finishedAt: new Date().toISOString(), message: 'Abgebrochen' });
     return;

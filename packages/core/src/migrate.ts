@@ -1,53 +1,69 @@
-import type { LyricProject } from './schema';
-import { CURRENT_SCHEMA_VERSION, LyricProjectSchema } from './schema';
+import { z } from 'zod';
+import { wordOnset } from './align';
+import { SCHEMA_VERSION, SongSchema, type Song } from './song';
 
-type Migration = (input: Record<string, unknown>) => Record<string, unknown>;
+/** The parts of the old studio format (schema 1) that still exist. */
+const V1 = z.object({
+  slug: z.string(),
+  title: z.string(),
+  artist: z.string(),
+  durationMs: z.number(),
+  audio: z.object({ path: z.string(), sha256: z.string(), codec: z.string().optional() }).nullable(),
+  backgrounds: z.array(z.object({ kind: z.string(), path: z.string().optional() })),
+  lyricsText: z.string(),
+  lyrics: z.array(
+    z.object({
+      id: z.string(),
+      text: z.string(),
+      startMs: z.number(),
+      endMs: z.number(),
+      source: z.string(),
+      hidden: z.boolean().optional(),
+      words: z.array(z.object({ text: z.string(), startMs: z.number(), endMs: z.number(), source: z.string() })),
+    }),
+  ),
+  timing: z.object({ globalOffsetMs: z.number() }).optional(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
 
-/**
- * migrations[n] upgrades schemaVersion n to n+1. Add new entries when CURRENT_SCHEMA_VERSION grows.
- * Version 0 = early prototype files without schemaVersion/flags/timing.
- */
-export const migrations: Record<number, Migration> = {
-  0: (p) => ({
-    ...p,
-    schemaVersion: 1,
-    timing: p.timing ?? { globalOffsetMs: 0, leadInMs: 150 },
-    flags: p.flags ?? { needsReview: false },
-    sections: p.sections ?? [],
-    lyricsText: p.lyricsText ?? '',
-  }),
-};
-
-export class ProjectValidationError extends Error {
-  constructor(
-    message: string,
-    readonly issues: { path: string; message: string }[],
-  ) {
-    super(message);
-    this.name = 'ProjectValidationError';
-  }
+function fromV1(raw: unknown): Song {
+  const p = V1.parse(raw);
+  const offset = p.timing?.globalOffsetMs ?? 0;
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    slug: p.slug,
+    title: p.title,
+    artist: p.artist,
+    durationMs: p.durationMs,
+    audio: p.audio,
+    image: p.backgrounds.find((b) => b.kind === 'image')?.path ?? null,
+    lyricsText: p.lyricsText,
+    lines: p.lyrics
+      .filter((l) => !l.hidden)
+      .map((l) => {
+        const timed = l.endMs > l.startMs;
+        const first = l.words[0];
+        // Automatic times had the line start in the pause before it. Times set by hand are kept.
+        const automatic = l.source === 'alignment' || l.source === 'transcription';
+        const start = automatic && first && first.endMs > first.startMs ? Math.max(l.startMs, wordOnset(first)) : l.startMs;
+        return {
+          id: l.id,
+          text: l.text,
+          startMs: timed ? Math.max(0, Math.round(start + offset)) : 0,
+          endMs: timed ? Math.max(0, Math.round(l.endMs + offset)) : 0,
+          ...(timed && (l.source === 'manual' || l.source === 'tap') ? { fixed: true } : {}),
+        };
+      }),
+    createdAt: p.createdAt,
+    updatedAt: p.updatedAt,
+  };
 }
 
-/** Migrates (if needed) and validates a parsed project.json. */
-export function loadProject(raw: unknown): { project: LyricProject; migratedFrom: number | null } {
-  if (!raw || typeof raw !== 'object') throw new ProjectValidationError('project.json ist kein Objekt', []);
-  let data = raw as Record<string, unknown>;
-  const start = typeof data.schemaVersion === 'number' ? data.schemaVersion : 0;
-  if (start > CURRENT_SCHEMA_VERSION) {
-    throw new ProjectValidationError(
-      `Projekt wurde mit einer neueren Version erstellt (Schema ${start}, unterstützt ${CURRENT_SCHEMA_VERSION}).`,
-      [],
-    );
-  }
-  for (let v = start; v < CURRENT_SCHEMA_VERSION; v++) {
-    const m = migrations[v];
-    if (!m) throw new ProjectValidationError(`Keine Migration von Schema ${v}`, []);
-    data = m(data);
-  }
-  const parsed = LyricProjectSchema.safeParse(data);
-  if (!parsed.success) {
-    const issues = parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
-    throw new ProjectValidationError(`Ungültige project.json: ${issues[0]?.path} ${issues[0]?.message}`, issues);
-  }
-  return { project: parsed.data, migratedFrom: start === CURRENT_SCHEMA_VERSION ? null : start };
+/** Validates a parsed project.json and converts files of the old studio. */
+export function readSong(raw: unknown): { song: Song; migrated: boolean } {
+  const version = (raw as { schemaVersion?: unknown } | null)?.schemaVersion;
+  if (version === 1) return { song: SongSchema.parse(fromV1(raw)), migrated: true };
+  if (typeof version === 'number' && version > SCHEMA_VERSION) throw new Error('Der Song wurde mit einer neueren Version der App erstellt.');
+  return { song: SongSchema.parse(raw), migrated: false };
 }

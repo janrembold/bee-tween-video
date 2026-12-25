@@ -21,7 +21,7 @@ const COLORS = ['\x1b[33m', '\x1b[36m', '\x1b[35m'];
 /** Runs several long-lived processes, prefixes their output and stops all of them together. */
 export function runTogether(procs) {
   const children = procs.map((p, i) => {
-    const child = spawn(p.cmd, p.args, { cwd: root, env: { ...process.env, ...p.env }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(p.cmd, p.args, { cwd: root, env: { ...process.env, ...p.env }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
     const prefix = `${COLORS[i % COLORS.length]}[${p.name}]\x1b[0m `;
     const pipe = (stream, out) => {
       let buf = '';
@@ -46,8 +46,15 @@ export function runTogether(procs) {
   function stopAll(code) {
     if (stopping) return;
     stopping = true;
-    for (const c of children) if (c.exitCode === null) c.kill('SIGTERM');
-    setTimeout(() => process.exit(code), 1500).unref();
+    for (const c of children) {
+      // The whole process group: pnpm does not pass the signal on to the server it started.
+      try {
+        process.kill(-c.pid, 'SIGTERM');
+      } catch {
+        // already gone
+      }
+    }
+    setTimeout(() => process.exit(code), 1500);
   }
   process.on('SIGINT', () => stopAll(0));
   process.on('SIGTERM', () => stopAll(0));

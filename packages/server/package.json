@@ -1,17 +1,11 @@
 {
   "name": "@bee/server",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Node-only services shared by the Next.js route handlers and the job worker: projects, media, jobs.",
-  "exports": {
-    ".": "./src/index.ts",
-    "./jobs-types": "./src/jobs-types.ts",
-    "./projects-types": "./src/projects-types.ts"
-  },
-  "scripts": {
-    "typecheck": "tsc -p tsconfig.json"
-  },
+  "description": "Node-only services shared by the web app and the worker: songs, media, jobs.",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p tsconfig.json" },
   "dependencies": {
     "@bee/core": "workspace:*",
     "music-metadata": "13.6.2",

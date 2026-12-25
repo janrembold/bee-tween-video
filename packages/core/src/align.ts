@@ -1,30 +1,9 @@
-import { normalizeWord } from './lyrics-text';
-import type { LyricLine, LyricWord } from './schema';
+import { randomIds, type IdFactory } from './ids';
+import { normalizeWord, splitWords } from './lyrics';
+import { isTimed, type Line } from './song';
 
-/** A word as recognised by a transcription provider (times in ms on the original timeline). */
+/** A word as recognised by Whisper (times in ms on the original timeline). */
 export type TranscriptWord = { text: string; startMs: number; endMs: number; probability?: number };
-
-export type AlignOptions = {
-  durationMs: number;
-  /** Ranges with singing (from vocal activity detection). Used to place unanchored lines. */
-  vocalRegions?: { startMs: number; endMs: number }[];
-  /** Upper bound for a single word (melisma). Longer words are cut and flagged. */
-  maxWordMs?: number;
-  /** Line confidence below this marks the line for review. */
-  reviewThreshold?: number;
-  provider?: string;
-};
-
-export type AlignStats = {
-  totalWords: number;
-  matchedWords: number;
-  similarWords: number;
-  interpolatedWords: number;
-  extraTranscriptWords: number;
-  linesNeedingReview: number;
-};
-
-export type AlignResult = { lines: LyricLine[]; stats: AlignStats; extras: TranscriptWord[] };
 
 // ---------- similarity ----------
 
@@ -174,259 +153,107 @@ export function alignSequences(lyric: string[], transcript: string[]): Pair[] {
   return pairs.reverse();
 }
 
-// ---------- timing assignment ----------
+// ---------- timing ----------
 
-const weight = (w: string) => Math.max(1, w.replace(/[^\p{L}\p{N}]/gu, '').length);
-
-type FlatWord = { line: number; word: number; norm: string };
+const letters = (word: string) => word.replace(/[^\p{L}\p{N}]/gu, '').length;
 
 /**
- * Mode A: aligns the user's lyrics to a transcription. Words are never changed; only times,
- * confidence, source and issues are set. Unmatched words are interpolated and flagged.
+ * When a word really starts. Whisper lets the first word after a pause begin where the previous word
+ * ended, so "You" can last 2.5 s although it is sung in the last quarter second. The end is reliable,
+ * so the start is measured back from there with a generous length for the word.
  */
-export function alignLyrics(lines: LyricLine[], transcript: TranscriptWord[], opts: AlignOptions): AlignResult {
-  const maxWordMs = opts.maxWordMs ?? 3000;
-  const reviewThreshold = opts.reviewThreshold ?? 0.6;
+export function wordOnset(word: { text: string; startMs: number; endMs: number }): number {
+  return Math.max(word.startMs, word.endMs - 200 - 60 * letters(word.text));
+}
 
-  const flat: FlatWord[] = [];
-  lines.forEach((l, li) =>
-    l.words.forEach((w, wi) => {
-      const norm = normalizeWord(w.text);
-      if (norm) flat.push({ line: li, word: wi, norm });
-    }),
-  );
-  const tWords = transcript
-    .map((t) => ({ ...t, norm: normalizeWord(t.text) }))
-    .filter((t) => t.norm && t.endMs >= t.startMs)
-    .sort((a, b) => a.startMs - b.startMs);
+/** Rough time per letter for words the recogniser missed. */
+const MS_PER_LETTER = 80;
+const estimate = (words: string[]) => words.reduce((sum, w) => sum + Math.max(1, letters(w)) * MS_PER_LETTER, 0);
 
-  const pairs = alignSequences(
-    flat.map((f) => f.norm),
-    tWords.map((t) => t.norm),
-  );
+/** Gives the user's lines their times from the transcript. The text is never changed. */
+export function alignLyrics(lines: Line[], transcript: TranscriptWord[], durationMs: number): Line[] {
+  const heard = transcript.map((t) => ({ ...t, norm: normalizeWord(t.text) })).filter((t) => t.norm);
+  const words = lines.flatMap((l, line) => splitWords(l.text).map((text, word) => ({ line, word, norm: normalizeWord(text) }))).filter((w) => w.norm);
+  const pairs = alignSequences(words.map((w) => w.norm), heard.map((t) => t.norm)).filter((p) => p.sim >= 0.6);
 
-  // Anchors: confident matches, forced monotonic in time.
-  type Anchor = { startMs: number; endMs: number; conf: number; sim: number; heard: string };
-  const anchors = new Map<string, Anchor>();
-  const heard = new Map<string, string>();
-  const usedT = new Set<number>();
-  let lastStart = -1;
+  // First and last recognised word of every line.
+  const anchors = new Map<number, { first: Pair; last: Pair }>();
   for (const p of pairs) {
-    const f = flat[p.li]!;
-    const t = tWords[p.ti]!;
-    const key = `${f.line}:${f.word}`;
-    if (p.sim >= 0.6 && t.startMs >= lastStart) {
-      const conf = Math.max(0, Math.min(1, p.sim * (t.probability ?? 0.85)));
-      anchors.set(key, { startMs: t.startMs, endMs: Math.max(t.endMs, t.startMs + 40), conf, sim: p.sim, heard: t.text });
-      usedT.add(p.ti);
-      lastStart = t.startMs;
-    } else if (p.sim < 0.6) {
-      heard.set(key, t.text);
-    }
+    const line = words[p.li]!.line;
+    anchors.set(line, { first: anchors.get(line)?.first ?? p, last: p });
   }
-  const extras = tWords.filter((_, i) => !usedT.has(i)).map(({ norm: _n, ...t }) => t);
 
-  // Pass 1: lines with at least one anchor.
-  const out: LyricLine[] = lines.map((line, li) => {
-    const words: LyricWord[] = line.words.map((w, wi) => {
-      const a = anchors.get(`${li}:${wi}`);
-      const h = heard.get(`${li}:${wi}`);
-      if (a) {
-        return {
-          ...w,
-          startMs: a.startMs,
-          endMs: a.endMs,
-          confidence: a.conf,
-          source: 'alignment' as const,
-          reviewed: false,
-          ...(a.sim < 0.85 ? { issue: { kind: 'mismatch' as const, heard: a.heard } } : {}),
-        };
-      }
-      return {
-        ...w,
-        startMs: 0,
-        endMs: 0,
-        confidence: 0,
-        source: 'interpolated' as const,
-        reviewed: false,
-        issue: h ? { kind: 'mismatch' as const, heard: h } : { kind: 'missing' as const },
-      };
-    });
-    return { ...line, words };
+  const out: Line[] = lines.map((l, i) => {
+    const a = anchors.get(i);
+    const { guessed: _g, fixed: _f, ...line } = l;
+    if (!a) return { ...line, startMs: 0, endMs: 0, guessed: true };
+    const all = splitWords(l.text);
+    const first = heard[a.first.ti]!;
+    const last = heard[a.last.ti]!;
+    const start = wordOnset(first) - estimate(all.slice(0, words[a.first.li]!.word));
+    const end = last.endMs + estimate(all.slice(words[a.last.li]!.word + 1));
+    return { ...line, startMs: Math.max(0, Math.round(start)), endMs: Math.round(Math.min(durationMs, Math.max(end, start + 200))) };
   });
 
-  const hasAnchor = (l: LyricLine) => l.words.some((w) => w.source === 'alignment');
-
-  // Pass 2: interpolate inside anchored lines.
-  for (let li = 0; li < out.length; li++) {
-    const line = out[li]!;
-    if (!hasAnchor(line)) continue;
-    out[li] = interpolateInsideLine(line);
-  }
-
-  // Pass 3: place unanchored lines between neighbours.
-  let li = 0;
-  while (li < out.length) {
-    if (hasAnchor(out[li]!) || out[li]!.words.length === 0) {
-      li++;
-      continue;
-    }
-    let lj = li;
-    while (lj < out.length && !hasAnchor(out[lj]!)) lj++;
-    const prevEnd = li > 0 ? lastEnd(out, li - 1) : firstVocal(opts, 0);
-    const nextStart = lj < out.length ? (out[lj]!.words[0]?.startMs ?? opts.durationMs) : opts.durationMs;
-    placeLines(out, li, lj, prevEnd, nextStart, opts);
-    li = lj;
-  }
-
-  // Pass 4: melisma cap, line bounds, confidence, status.
-  let review = 0;
-  let interpolated = 0;
-  let matched = 0;
-  let similar = 0;
-  const final = out.map((line, idx) => {
-    const nextLineStart = out[idx + 1]?.words[0]?.startMs ?? opts.durationMs;
-    const words = line.words.map((w, wi) => {
-      const nextStart = line.words[wi + 1]?.startMs ?? nextLineStart;
-      const { startMs } = w;
-      let { endMs } = w;
-      let issue = w.issue;
-      if (endMs > nextStart && wi + 1 < line.words.length) endMs = Math.max(startMs + 1, nextStart);
-      if (endMs - startMs > maxWordMs) {
-        endMs = startMs + maxWordMs;
-        issue = issue ?? { kind: 'too-long' };
-      }
-      if (w.source === 'alignment') {
-        matched++;
-        if (w.issue?.kind === 'mismatch') similar++;
-      } else interpolated++;
-      return { ...w, startMs, endMs, ...(issue ? { issue } : {}) };
-    });
-    const timed = words.filter((w) => w.endMs > w.startMs);
-    const startMs = timed.length ? Math.min(...timed.map((w) => w.startMs)) : 0;
-    const endMs = timed.length ? Math.max(...timed.map((w) => w.endMs)) : 0;
-    const conf = words.length ? words.reduce((s, w) => s + (w.confidence ?? 0), 0) / words.length : 0;
-    const anchoredShare = words.length ? words.filter((w) => w.source === 'alignment').length / words.length : 0;
-    const needsReview = conf < reviewThreshold || anchoredShare < 0.5;
-    if (needsReview) review++;
-    return {
-      ...line,
-      words,
-      startMs,
-      endMs,
-      confidence: Math.round(conf * 1000) / 1000,
-      source: anchoredShare > 0 ? ('alignment' as const) : ('interpolated' as const),
-      status: needsReview ? ('needs-review' as const) : ('unreviewed' as const),
-    };
-  });
-
-  return {
-    lines: final,
-    extras,
-    stats: {
-      totalWords: matched + interpolated,
-      matchedWords: matched,
-      similarWords: similar,
-      interpolatedWords: interpolated,
-      extraTranscriptWords: extras.length,
-      linesNeedingReview: review,
-    },
-  };
-}
-
-function lastEnd(lines: LyricLine[], idx: number): number {
-  const l = lines[idx]!;
-  const ends = l.words.map((w) => w.endMs).filter((e) => e > 0);
-  return ends.length ? Math.max(...ends) : 0;
-}
-
-function firstVocal(opts: AlignOptions, fallback: number): number {
-  return opts.vocalRegions?.[0]?.startMs ?? fallback;
-}
-
-/** Fills interpolated words within a line that has anchors. */
-function interpolateInsideLine(line: LyricLine): LyricLine {
-  const words = line.words.map((w) => ({ ...w }));
-  const isAnchor = (w: LyricWord) => w.source === 'alignment';
-  const avgMsPerChar = (() => {
-    const a = words.filter(isAnchor);
-    const chars = a.reduce((s, w) => s + weight(w.text), 0);
-    const ms = a.reduce((s, w) => s + (w.endMs - w.startMs), 0);
-    return chars ? Math.min(250, Math.max(50, ms / chars)) : 90;
-  })();
-  let i = 0;
-  while (i < words.length) {
-    if (isAnchor(words[i]!)) {
-      i++;
-      continue;
-    }
+  // Lines nobody heard share the room between their neighbours.
+  for (let i = 0; i < out.length; i++) {
+    if (isTimed(out[i]!)) continue;
     let j = i;
-    while (j < words.length && !isAnchor(words[j]!)) j++;
-    const run = words.slice(i, j);
-    const need = run.reduce((s, w) => s + weight(w.text), 0) * avgMsPerChar;
-    let from: number;
-    let to: number;
-    if (i > 0 && j < words.length) {
-      from = words[i - 1]!.endMs;
-      to = words[j]!.startMs;
-      if (to - from < 40 * run.length) {
-        // No room: steal from the previous anchor.
-        from = Math.max(words[i - 1]!.startMs + 40, to - 40 * run.length);
-        words[i - 1]!.endMs = from;
-      }
-    } else if (i === 0) {
-      to = words[j]!.startMs;
-      from = Math.max(0, to - need);
-    } else {
-      from = words[i - 1]!.endMs;
-      to = from + need;
-    }
-    const total = run.reduce((s, w) => s + weight(w.text), 0);
+    while (j < out.length && !isTimed(out[j]!)) j++;
+    const from = i > 0 ? out[i - 1]!.endMs : 0;
+    const to = Math.max(from + 200 * (j - i), out[j]?.startMs ?? durationMs);
+    const weights = out.slice(i, j).map((l) => Math.max(1, l.text.length));
+    const total = weights.reduce((a, b) => a + b, 0);
     let acc = 0;
     for (let k = i; k < j; k++) {
-      const w = words[k]!;
-      w.startMs = Math.round(from + ((to - from) * acc) / total);
-      acc += weight(w.text);
-      w.endMs = Math.max(w.startMs + 1, Math.round(from + ((to - from) * acc) / total));
+      const start = from + ((to - from) * acc) / total;
+      acc += weights[k - i]!;
+      const end = from + ((to - from) * acc) / total;
+      out[k] = { ...out[k]!, startMs: Math.round(start), endMs: Math.round(Math.min(end, start + Math.max(1500, estimate([out[k]!.text]) * 1.5))) };
     }
-    i = j;
+    i = j - 1;
   }
-  return { ...line, words };
+  return out;
 }
 
-/** Distributes lines [from, to) between prevEnd and nextStart, preferring vocal regions. */
-function placeLines(lines: LyricLine[], from: number, to: number, prevEnd: number, nextStart: number, opts: AlignOptions) {
-  let start = prevEnd;
-  let end = nextStart;
-  if (opts.vocalRegions?.length) {
-    const inside = opts.vocalRegions.filter((r) => r.endMs > prevEnd && r.startMs < nextStart);
-    if (inside.length) {
-      start = Math.max(prevEnd, inside[0]!.startMs);
-      end = Math.min(nextStart, inside[inside.length - 1]!.endMs);
-    }
+/** Without lyrics: groups the recognised words into lines at pauses and punctuation. */
+export function transcriptToLines(words: TranscriptWord[], ids: IdFactory = randomIds): Line[] {
+  const groups: TranscriptWord[][] = [];
+  for (const w of words) {
+    const group = groups.at(-1);
+    const prev = group?.at(-1);
+    if (group && prev && wordOnset(w) - prev.endMs <= 650 && group.length < 9 && !/[.!?]$/.test(prev.text)) group.push(w);
+    else groups.push([w]);
   }
-  if (end - start < 200 * (to - from)) {
-    start = prevEnd;
-    end = Math.max(nextStart, prevEnd + 200 * (to - from));
-  }
-  const weights = lines.slice(from, to).map((l) => l.words.reduce((s, w) => s + weight(w.text), 0) || 1);
-  const total = weights.reduce((a, b) => a + b, 0);
-  let acc = 0;
-  for (let k = from; k < to; k++) {
-    const ls = start + ((end - start) * acc) / total;
-    acc += weights[k - from]!;
-    const le = start + ((end - start) * acc) / total - 60;
-    const line = lines[k]!;
-    const wTotal = line.words.reduce((s, w) => s + weight(w.text), 0) || 1;
-    let wacc = 0;
-    lines[k] = {
-      ...line,
-      words: line.words.map((w) => {
-        const ws = Math.round(ls + ((le - ls) * wacc) / wTotal);
-        wacc += weight(w.text);
-        const we = Math.max(ws + 1, Math.round(ls + ((le - ls) * wacc) / wTotal));
-        return { ...w, startMs: ws, endMs: we, confidence: 0, source: 'interpolated' as const, issue: w.issue ?? { kind: 'interpolated' as const } };
-      }),
-    };
-  }
+  return groups.map((g) => {
+    const startMs = Math.round(wordOnset(g[0]!));
+    return { id: ids('l'), text: g.map((w) => w.text.trim()).join(' '), startMs, endMs: Math.max(startMs + 200, Math.round(g.at(-1)!.endMs)) };
+  });
+}
+
+/** Carries starts that were set by hand over to a new synchronisation (matched by text and occurrence). */
+export function keepFixed(next: Line[], previous: Line[]): Line[] {
+  const key = (lines: Line[]) => {
+    const seen = new Map<string, number>();
+    return lines.map((l) => {
+      const n = (seen.get(l.text) ?? 0) + 1;
+      seen.set(l.text, n);
+      return `${n}|${l.text}`;
+    });
+  };
+  const old = new Map(key(previous).map((k, i) => [k, previous[i]!]));
+  return key(next).map((k, i) => {
+    const o = old.get(k);
+    return o?.fixed ? { ...next[i]!, startMs: o.startMs, endMs: o.endMs, fixed: true, guessed: undefined } : next[i]!;
+  });
+}
+
+/** Moves the start of a line. The end keeps its place unless the line would become too short. */
+export function setLineStart(lines: Line[], id: string, startMs: number): Line[] {
+  const start = Math.max(0, Math.round(startMs));
+  return lines.map((l) => {
+    if (l.id !== id) return l;
+    const length = isTimed(l) ? l.endMs - l.startMs : 3000;
+    return { ...l, startMs: start, endMs: l.endMs - start >= 500 && isTimed(l) ? l.endMs : start + length, fixed: true, guessed: undefined };
+  });
 }

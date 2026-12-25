@@ -1,61 +1,40 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-bg: #0e0d0c;
-  --color-panel: #161514;
-  --color-panel-2: #1c1b19;
-  --color-raised: #23211f;
-  --color-line: #2c2a27;
-  --color-line-strong: #3a3733;
-  --color-fg: #e9e4dc;
-  --color-muted: #9a938a;
-  --color-subtle: #6d675f;
-  --color-accent: #e0b36a;
-  --color-accent-strong: #f2c879;
-  --color-ok: #7fbf8e;
-  --color-warn: #e5a04f;
-  --color-bad: #e26a5a;
-  --color-info: #7aa7d9;
-  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
-  --text-2xs: 10.5px;
+  --color-night: #16211f;
+  --color-lake: #24332f;
+  --color-mist: #a9b8b0;
+  --color-paper: #f5f2e9;
+  --color-honey: #f2b63d;
+  --color-rust: #ff9b82;
+  --font-serif: 'Lora Variable', Georgia, serif;
 }
 
 @layer base {
-  html,
   body {
-    height: 100%;
-    background: var(--color-bg);
-    color: var(--color-fg);
-    font-family: var(--font-sans);
-    font-size: 12.5px;
+    min-height: 100dvh;
+    background: var(--color-night);
+    color: var(--color-paper);
+    font-size: 15px;
     -webkit-font-smoothing: antialiased;
-    overscroll-behavior: none;
   }
-  * {
-    border-color: var(--color-line);
+  button,
+  label:has(input[type='file']) {
+    cursor: pointer;
   }
-  ::selection {
-    background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+  button:disabled {
+    cursor: default;
+    opacity: 0.45;
   }
-  ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+  :focus-visible,
+  label:has(input[type='file']:focus-visible) {
+    outline: 2px solid var(--color-honey);
+    outline-offset: 3px;
   }
-  ::-webkit-scrollbar-thumb {
-    background: #34312d;
-    border-radius: 10px;
-    border: 3px solid transparent;
-    background-clip: padding-box;
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+      scroll-behavior: auto !important;
+    }
   }
-  ::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  input[type='number']::-webkit-inner-spin-button {
-    -webkit-appearance: none;
-  }
-}
-
-.tabular {
-  font-variant-numeric: tabular-nums;
 }
