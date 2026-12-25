@@ -19,7 +19,8 @@ Das Original-Audio wird nie verändert, nicht normalisiert und landet bitgenau b
 | Node.js | 22 oder neuer | `brew install node` |
 | pnpm | 10 | `corepack enable` |
 | FFmpeg + ffprobe | aktuell | `brew install ffmpeg` |
-| uv (optional, für Python-Analyse) | aktuell | `brew install uv` |
+| uv (für Python-Analyse, empfohlen auf Apple Silicon) | aktuell | `brew install uv` |
+| CMake (nur ohne uv bzw. auf Intel/Linux, für whisper.cpp) | aktuell | `brew install cmake` |
 
 ## Installation
 
@@ -188,7 +189,7 @@ Modelle werden beim ersten Gebrauch geladen (mlx-whisper von Hugging Face, whisp
 - **„FFmpeg fehlt“**: `brew install ffmpeg`, oder `FFMPEG_PATH` / `FFPROBE_PATH` setzen.
 - **Render startet nicht / Browser fehlt**: `pnpm setup` erneut ausführen oder `BEE_BROWSER_EXECUTABLE` setzen.
 - **Aufträge bleiben auf „wartet“**: Läuft der Worker? `pnpm start` bzw. `pnpm dev` startet ihn mit; einzeln mit `pnpm worker`.
-- **Transkription schlägt fehl**: Beim ersten Mal wird ein Modell geladen, das braucht Internet. Auf Intel-Macs und Linux wird whisper.cpp genutzt (kompiliert beim ersten Gebrauch, braucht Xcode Command Line Tools bzw. einen C-Compiler).
+- **Transkription schlägt fehl**: Beim ersten Mal wird ein Modell geladen, das braucht Internet. Auf Intel-Macs, Linux und ohne eingerichtete Python-Analyse wird whisper.cpp genutzt (kompiliert beim ersten Gebrauch, braucht git, CMake und Xcode Command Line Tools bzw. einen C-Compiler). Fehlt etwas davon, nennt der Auftrag es; eine abgebrochene Installation wird beim nächsten Versuch repariert.
 - **Gesangstrennung nicht verfügbar**: `pnpm setup:python -- --separation`.
 - **Text passt nicht ins Bild**: Die Prüfung im Export-Dialog meldet Zeilen, die verkleinert wurden oder überlaufen. Mindestgröße, maximale Breite oder Zeilenzahl im Inspector anpassen oder die Zeile teilen (S).
 - **Lyrics wirken zu früh/spät**: Globaler Offset und Vorlauf unter Inspector → Layout → Timing. Ändert nur das Rendern, nicht die gespeicherten Zeiten.

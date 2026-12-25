@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { downloadWhisperModel, installWhisperCpp, toCaptions, transcribe, type WhisperModel } from '@remotion/install-whisper-cpp';
+import { downloadWhisperModel, toCaptions, transcribe, type WhisperModel } from '@remotion/install-whisper-cpp';
 import type { LyricLine, TranscriptWord } from '@bee/core';
 import { alignLyrics, createId, linesToPlainText, normalizeWord, parsePlainLyrics } from '@bee/core';
 import {
@@ -19,6 +19,7 @@ import {
 } from '@bee/server';
 import type { JobContext } from '../context';
 import { pythonAvailable, runPythonAnalysis } from '../python';
+import { ensureWhisperCpp, WHISPER_CPP_VERSION, withWhisperLock } from '../whisper-cpp';
 
 export type TranscribeParams = {
   /** align = mode A (user lyrics are the source of truth), transcribe = mode B. */
@@ -33,13 +34,12 @@ export type TranscribeParams = {
 
 type Transcript = { provider: string; model: string; separated: boolean; language: string; words: TranscriptWord[] };
 
-const WHISPER_CPP_VERSION = '1.7.6';
 const whisperCppDir = () => path.join(cacheDir(), 'whisper.cpp');
 
 async function transcribeWithWhisperCpp(wav: string, model: string, language: string, ctx: JobContext, range: [number, number]): Promise<TranscriptWord[]> {
   const dir = whisperCppDir();
   ctx.log('whisper.cpp wird vorbereitet');
-  await installWhisperCpp({ version: WHISPER_CPP_VERSION, to: dir, printOutput: false, signal: ctx.signal });
+  await ensureWhisperCpp({ dir, signal: ctx.signal, log: ctx.log });
   await downloadWhisperModel({ model: model as WhisperModel, folder: dir, printOutput: false, signal: ctx.signal });
   const out = await transcribe({
     inputPath: wav,
@@ -167,7 +167,10 @@ export async function runTranscribe(ctx: JobContext): Promise<Record<string, unk
       const r = (await runPythonAnalysis(['transcribe', '--audio', wav, '--model', model, '--language', language], ctx, range)) as { words: TranscriptWord[] };
       words = r.words;
     } else {
-      words = await transcribeWithWhisperCpp(wav, model, language, ctx, range);
+      words = await withWhisperLock(() => {
+        ctx.signal.throwIfAborted();
+        return transcribeWithWhisperCpp(wav, model, language, ctx, range);
+      });
     }
     transcript = { provider, model, separated: separate, language, words };
     await fs.mkdir(path.dirname(cacheFile), { recursive: true });

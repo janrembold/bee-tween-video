@@ -41,6 +41,11 @@ try {
     }
   }
 
+  const mlxReady = isAppleSilicon && existsSync(join(root, 'analysis/.venv/bin/python'));
+  if (!mlxReady && !has('cmake')) {
+    warnings.push('cmake nicht gefunden: Automatisches Synchronisieren über whisper.cpp braucht es. macOS: brew install cmake' + (isAppleSilicon ? ' (oder brew install uv und pnpm setup:python für das schnellere mlx-whisper).' : '.'));
+  }
+
   const dataDir = process.env.BEE_DATA_DIR ?? join(homedir(), 'BeeTween');
   for (const d of ['projects', 'jobs', 'presets', 'cache', 'input']) mkdirSync(join(dataDir, d), { recursive: true });
   console.log(`\n▸ Datenordner: ${dataDir}`);
