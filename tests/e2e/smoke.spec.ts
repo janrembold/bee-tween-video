@@ -22,8 +22,8 @@ test('from files to the finished video', async ({ page }) => {
   // A click on a line shows that line in the picture, with the previous one above it.
   const picture = page.locator('.__remotion-player');
   await page.getByRole('button', { name: /Second line arrives/ }).click();
-  await expect(picture.locator('[data-slot=current]')).toHaveText('Second line arrives');
-  await expect(picture.locator('[data-slot=previous]')).toHaveText('First line of the song');
+  await expect(picture.locator('[data-row="0"]')).toHaveText('Second line arrives');
+  await expect(picture.locator('[data-row="-1"]')).toHaveText('First line of the song');
   await expect(page.locator('li[data-active=true]')).toContainText('Second line arrives');
 
   // "Jetzt" moves the first line to the current position.

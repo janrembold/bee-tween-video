@@ -1,5 +1,5 @@
 'use client';
-import { VIDEO, buildCues, cueAt, isTimed } from '@bee/core';
+import { VIDEO, currentLine, isTimed, lyricScroll } from '@bee/core';
 import type { PlayerRef } from '@remotion/player';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { clock, isActive, type SongState } from '@/lib/client';
@@ -77,17 +77,17 @@ export function Lyrics({ state: { song, sync }, player, onSave, onSync, onLineSt
 }
 
 function LineList({ song, player, onLineStart }: { song: SongState['song'] } & Pick<Props, 'player' | 'onLineStart'>) {
-  const cues = useMemo(() => buildCues(song.lines, song.durationMs), [song.lines, song.durationMs]);
+  const scroll = useMemo(() => lyricScroll(song.lines), [song.lines]);
   const [active, setActive] = useState<string | undefined>();
   const list = useRef<HTMLOListElement>(null);
 
   useEffect(() => {
     const p = player.current;
     if (!p) return;
-    const onFrame = (e: { detail: { frame: number } }) => setActive(cueAt(cues, (e.detail.frame / VIDEO.fps) * 1000)?.id);
+    const onFrame = (e: { detail: { frame: number } }) => setActive(currentLine(scroll, (e.detail.frame / VIDEO.fps) * 1000)?.id);
     p.addEventListener('frameupdate', onFrame);
     return () => p.removeEventListener('frameupdate', onFrame);
-  }, [player, cues]);
+  }, [player, scroll]);
 
   useEffect(() => {
     const row = list.current?.querySelector<HTMLElement>('[data-active=true]');

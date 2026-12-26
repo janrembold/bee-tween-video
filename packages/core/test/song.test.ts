@@ -1,34 +1,39 @@
 import { describe, expect, it } from 'vitest';
-import { buildCues, cueAt, cueOpacity, guessLanguage, neighbourCues, parseLyrics, readSong, videoFileName } from '../src';
+import { currentLine, guessLanguage, lyricScroll, parseLyrics, readSong, videoFileName, visibleLines } from '../src';
 
 const line = (id: string, startMs: number, endMs: number) => ({ id, text: id, startMs, endMs });
 
 describe('what is on screen', () => {
-  it('shows a line just before it is sung and holds it through short gaps', () => {
-    const cues = buildCues([line('a', 1000, 3000), line('b', 4000, 5000)], 60_000);
-    expect(cues).toMatchObject([{ showMs: 880, hideMs: 3880 }, { showMs: 3880, hideMs: 5800 }]);
+  const scroll = lyricScroll([line('a', 5000, 7000), line('x', 0, 0), line('b', 7500, 9000), line('c', 20_000, 22_000)]);
+  const at = (ms: number) => Object.fromEntries(visibleLines(scroll, ms).map((l) => [l.id, [l.offset, l.opacity]]));
+
+  it('shows the current line with its neighbours at half strength', () => {
+    expect(at(3000)).toEqual({ a: [1, 0.5] });
+    expect(at(5000)).toEqual({ a: [0, 1], b: [1, 0.5] });
+    expect(at(7500)).toEqual({ a: [-1, 0.5], b: [0, 1], c: [1, 0.5] });
+    expect(currentLine(scroll, 3000)).toBeUndefined();
+    expect(currentLine(scroll, 7500)?.id).toBe('b');
   });
-  it('clears the screen in long pauses and skips lines without times', () => {
-    const cues = buildCues([line('a', 1000, 3000), line('x', 0, 0), line('b', 20_000, 22_000)], 60_000);
-    expect(cueAt(cues, 3500)?.id).toBe('a');
-    expect(cueAt(cues, 10_000)).toBeUndefined();
-    expect(cueAt(cues, 20_000)?.id).toBe('b');
+  it('moves up before the line is sung and arrives in time', () => {
+    expect(at(6800)).toEqual(at(5000));
+    expect(at(7150)).toEqual({ a: [-0.5, 0.75], b: [0.5, 0.75], c: [1.5, 0.25] });
   });
-  it('keeps the lines before and after around the current one, also in pauses', () => {
-    const cues = buildCues([line('a', 5000, 7000), line('b', 7500, 9000), line('c', 20_000, 22_000)], 60_000);
-    const { previous, next } = neighbourCues(cues);
-    const at = (ms: number) => [previous, cues, next].map((list) => cueAt(list, ms)?.id);
-    expect(at(1000)).toEqual([undefined, undefined, 'a']);
-    expect(at(6000)).toEqual([undefined, 'a', 'b']);
-    expect(at(8000)).toEqual(['a', 'b', 'c']);
-    expect(at(15_000)).toEqual(['b', undefined, 'c']);
-    expect(at(21_000)).toEqual(['b', 'c', undefined]);
-    expect(at(30_000)).toEqual([undefined, undefined, undefined]);
+  it('dims in a pause without moving and leaves after the last line', () => {
+    expect(at(15_000)).toEqual({ a: [-1, 0.5], b: [0, 0.5], c: [1, 0.5] });
+    expect(at(30_000)).toEqual({});
   });
-  it('fades in around the first word', () => {
-    const [cue] = buildCues([line('a', 5000, 7000)], 60_000);
-    expect(cueOpacity(cue!, 4880)).toBe(0);
-    expect(cueOpacity(cue!, 5100)).toBe(1);
+  it('never jumps from one frame to the next', () => {
+    const quick = lyricScroll([line('a', 500, 900), line('b', 1200, 1500), line('c', 1900, 2600), line('d', 8000, 9000)]);
+    let before = new Map(visibleLines(quick, 0).map((l) => [l.id, l]));
+    for (let ms = 33; ms < 11_000; ms += 33) {
+      const now = new Map(visibleLines(quick, ms).map((l) => [l.id, l]));
+      for (const id of 'abcd') {
+        const [p, n] = [before.get(id), now.get(id)];
+        expect(Math.abs((n?.opacity ?? 0) - (p?.opacity ?? 0))).toBeLessThan(0.17);
+        if (p && n) expect(Math.abs(n.offset - p.offset)).toBeLessThan(0.3);
+      }
+      before = now;
+    }
   });
 });
 

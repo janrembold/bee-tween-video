@@ -38,7 +38,7 @@ Alles liegt in `~/BeeTween` (änderbar mit `BEE_DATA_DIR`). Songs aus der alten 
 
 | Ordner | Inhalt |
 |---|---|
-| `packages/core` | Song-Format, Lyrics lesen, Zeiten zuordnen, Einblendungen |
+| `packages/core` | Song-Format, Lyrics lesen, Zeiten zuordnen, Bewegung der Zeilen |
 | `packages/compositions` | das Video (Remotion) |
 | `packages/server` | Songs, Dateien und Aufträge auf der Festplatte |
 | `apps/web` | Oberfläche (Next.js) |

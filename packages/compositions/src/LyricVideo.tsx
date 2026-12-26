@@ -1,5 +1,5 @@
 import '@fontsource-variable/lora/index.css';
-import { buildCues, cueAt, cueOpacity, neighbourCues, type Cue, type VideoProps } from '@bee/core';
+import { lyricScroll, visibleLines, type VideoProps } from '@bee/core';
 import React, { useEffect, useMemo, useState } from 'react';
 import { AbsoluteFill, Html5Audio, Img, continueRender, delayRender, useCurrentFrame, useVideoConfig } from 'remotion';
 import { FrequencyBand } from './FrequencyBand';
@@ -19,36 +19,18 @@ function useFont(text: string) {
   }, [handle, text]);
 }
 
-/** Long lines get a little smaller, so they never fill more than about two rows. */
-const lyricSize = (text: string) => (text.length > 90 ? 52 : text.length > 60 ? 60 : 72);
-
-const LYRICS_WIDTH = 1520;
-const ROW_GAP = 14;
-/** Room for the next line: one row at full size plus the distance to the edge of the picture. */
+const LYRICS_WIDTH = 1680;
+const ROW = 92;
+const PITCH = ROW + 14;
+/** Leaves room for the next line below. */
 const CURRENT_BOTTOM = 162;
 
-/** The line before or after the current one: half transparent and always in a single row. */
-const Neighbour: React.FC<{ cues: Cue[]; ms: number; slot: string; style: React.CSSProperties }> = ({ cues, ms, slot, style }) => {
-  const { previous, next } = useMemo(() => neighbourCues(cues), [cues]);
-  const cue = cueAt(cues, ms);
-  // In a pause the coming line already holds its place, so the previous one above does not jump.
-  const placeholder = cue ?? cueAt(next, ms);
-  if (!cue) return null;
-  const fontSize = Math.min(lyricSize(cue.text), LYRICS_WIDTH / (cue.text.length * 0.52));
-  return (
-    <div data-slot={slot} style={{ position: 'absolute', left: 0, right: 0, whiteSpace: 'nowrap', fontSize, opacity: cueOpacity(cue, ms) * 0.5, ...style }}>
-      {cue.text}
-    </div>
-  );
-};
+/** Every line is one row, so all steps have the same height. Lines beyond about 45 characters get smaller. */
+const lyricSize = (text: string) => Math.min(72, LYRICS_WIDTH / (text.length * 0.52));
 
-export const LyricVideo: React.FC<VideoProps> = ({ title, artist, lines, durationMs, imageUrl, audioUrl }) => {
+export const LyricVideo: React.FC<VideoProps> = ({ title, artist, lines, imageUrl, audioUrl }) => {
   const ms = (useCurrentFrame() / useVideoConfig().fps) * 1000;
-  const cues = useMemo(() => buildCues(lines, durationMs), [lines, durationMs]);
-  const { previous, next } = useMemo(() => neighbourCues(cues), [cues]);
-  const cue = cueAt(cues, ms);
-  // In a pause the coming line already holds its place, so the previous one above does not jump.
-  const placeholder = cue ?? cueAt(next, ms);
+  const scroll = useMemo(() => lyricScroll(lines), [lines]);
   useFont(useMemo(() => [title, artist, ...lines.map((l) => l.text)].join(' '), [title, artist, lines]));
 
   return (
@@ -71,26 +53,30 @@ export const LyricVideo: React.FC<VideoProps> = ({ title, artist, lines, duratio
         </div>
       </div>
 
-      {placeholder && (
+      {visibleLines(scroll, ms).map((l) => (
         <div
+          key={l.id}
+          data-row={Math.round(l.offset)}
           style={{
             position: 'absolute',
-            left: (1920 - LYRICS_WIDTH) / 2,
-            width: LYRICS_WIDTH,
+            left: 0,
+            right: 0,
             bottom: CURRENT_BOTTOM,
             textAlign: 'center',
+            whiteSpace: 'nowrap',
+            fontSize: lyricSize(l.text),
             fontWeight: 500,
-            lineHeight: 1.28,
+            lineHeight: `${ROW}px`,
             textShadow: '0 2px 24px rgba(0,0,0,0.65)',
+            opacity: l.opacity,
+            transform: `translateY(${l.offset * PITCH}px)`,
+            // Own layer: moves by fractions of a pixel instead of jumping from pixel to pixel.
+            willChange: 'transform, opacity',
           }}
         >
-          <Neighbour slot="previous" cues={previous} ms={ms} style={{ bottom: '100%', marginBottom: ROW_GAP }} />
-          <div data-slot="current" style={{ textWrap: 'balance', fontSize: lyricSize(placeholder.text), opacity: cue ? cueOpacity(cue, ms) : 0 }}>
-            {placeholder.text}
-          </div>
-          <Neighbour slot="next" cues={next} ms={ms} style={{ top: '100%', marginTop: ROW_GAP }} />
+          {l.text}
         </div>
-      )}
+      ))}
       {audioUrl && <Html5Audio src={audioUrl} />}
     </AbsoluteFill>
   );
