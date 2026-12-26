@@ -69,9 +69,9 @@ export const LyricVideo: React.FC<VideoProps> = ({ title, artist, lines, imageUr
             lineHeight: `${ROW}px`,
             textShadow: '0 2px 24px rgba(0,0,0,0.65)',
             opacity: l.opacity,
-            transform: `translateY(${l.offset * PITCH}px)`,
-            // Own layer: moves by fractions of a pixel instead of jumping from pixel to pixel.
-            willChange: 'transform, opacity',
+            // Whole pixels and no `willChange`: the export renders neighbouring frames in different browser tabs.
+            // A layer of its own keeps the pixel fraction at which each tab first drew it, so resting text would tremble.
+            transform: `translateY(${Math.round(l.offset * PITCH)}px)`,
           }}
         >
           {l.text}
