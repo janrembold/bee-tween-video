@@ -2,7 +2,7 @@
 
 Macht aus einem Song, einem Bild und den Lyrics ein Video in Full HD. Läuft komplett auf deinem Mac, ohne Konto und ohne Cloud.
 
-Das Video zeigt immer dasselbe: das Bild formatfüllend, oben links Songtitel, Artist und Frequenzband, unten in der Mitte die Lyrics, während sie gesungen werden. Schrift ist Lora, sie kommt als Paket über pnpm mit. Es gibt nichts einzustellen.
+Das Video zeigt immer dasselbe: das Bild formatfüllend, oben links Songtitel, Artist und Frequenzband, unten in der Mitte die gesungene Zeile, darüber und darunter halb transparent die vorige und die nächste. Schrift ist Lora, sie kommt als Paket über pnpm mit. Es gibt nichts einzustellen.
 
 ## Einrichten
 

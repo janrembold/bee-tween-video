@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCues, cueAt, cueOpacity, guessLanguage, parseLyrics, readSong, videoFileName } from '../src';
+import { buildCues, cueAt, cueOpacity, guessLanguage, neighbourCues, parseLyrics, readSong, videoFileName } from '../src';
 
 const line = (id: string, startMs: number, endMs: number) => ({ id, text: id, startMs, endMs });
 
@@ -13,6 +13,17 @@ describe('what is on screen', () => {
     expect(cueAt(cues, 3500)?.id).toBe('a');
     expect(cueAt(cues, 10_000)).toBeUndefined();
     expect(cueAt(cues, 20_000)?.id).toBe('b');
+  });
+  it('keeps the lines before and after around the current one, also in pauses', () => {
+    const cues = buildCues([line('a', 5000, 7000), line('b', 7500, 9000), line('c', 20_000, 22_000)], 60_000);
+    const { previous, next } = neighbourCues(cues);
+    const at = (ms: number) => [previous, cues, next].map((list) => cueAt(list, ms)?.id);
+    expect(at(1000)).toEqual([undefined, undefined, 'a']);
+    expect(at(6000)).toEqual([undefined, 'a', 'b']);
+    expect(at(8000)).toEqual(['a', 'b', 'c']);
+    expect(at(15_000)).toEqual(['b', undefined, 'c']);
+    expect(at(21_000)).toEqual(['b', 'c', undefined]);
+    expect(at(30_000)).toEqual([undefined, undefined, undefined]);
   });
   it('fades in around the first word', () => {
     const [cue] = buildCues([line('a', 5000, 7000)], 60_000);

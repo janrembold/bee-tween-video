@@ -30,3 +30,14 @@ export function cueOpacity(cue: Cue, ms: number): number {
   const fade = Math.min(FADE_MS, (cue.hideMs - cue.showMs) / 3);
   return Math.max(0, Math.min(1, (ms - cue.showMs) / fade, (cue.hideMs - ms) / fade));
 }
+
+/**
+ * The dimmed neighbours of the current line. The next line waits below until it is sung, the previous
+ * one stays above until the current line is over. In a pause both stay, with an empty place between them.
+ */
+export function neighbourCues(cues: Cue[]): { previous: Cue[]; next: Cue[] } {
+  return {
+    previous: cues.slice(0, -1).map((c, i) => ({ ...c, showMs: c.hideMs, hideMs: cues[i + 1]!.hideMs })),
+    next: cues.map((c, i) => ({ ...c, showMs: cues[i - 1]?.showMs ?? 0, hideMs: c.showMs })).filter((c) => c.hideMs > c.showMs),
+  };
+}

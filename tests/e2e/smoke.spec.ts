@@ -19,11 +19,11 @@ test('from files to the finished video', async ({ page }) => {
   await page.waitForURL(/\/songs\/smoke/);
   await expect(page.getByLabel('Songtitel')).toHaveValue('Smoke Song');
 
-  // A click on a line shows exactly that line in the picture.
+  // A click on a line shows that line in the picture, with the previous one above it.
   const picture = page.locator('.__remotion-player');
   await page.getByRole('button', { name: /Second line arrives/ }).click();
-  await expect(picture.getByText('Second line arrives')).toBeVisible();
-  await expect(picture.getByText('First line of the song')).toHaveCount(0);
+  await expect(picture.locator('[data-slot=current]')).toHaveText('Second line arrives');
+  await expect(picture.locator('[data-slot=previous]')).toHaveText('First line of the song');
   await expect(page.locator('li[data-active=true]')).toContainText('Second line arrives');
 
   // "Jetzt" moves the first line to the current position.
